@@ -9,7 +9,7 @@ const events = [
   { type: 'item.started', item: { id: 'command', type: 'command_execution' } },
   { type: 'item.completed', item: {
     id: 'command', type: 'command_execution', command: 'rg private-query',
-    aggregated_output: 'secret source 😃', exit_code: 2,
+    aggregated_output: 'secret source ??', exit_code: 2,
   } },
   { type: 'item.completed', item: {
     id: 'mcp', type: 'mcp_tool_call', server: 'codegraph',
@@ -38,7 +38,7 @@ test('replays Codex events and emits only numeric activity and safe metadata', (
   assert.equal(report.elapsedMs, null);
   assert.deepEqual(report.activity.repository_read_command, {
     count: 1, failed: 1, argumentBytes: Buffer.byteLength('rg private-query'),
-    resultBytes: Buffer.byteLength('secret source 😃'),
+    resultBytes: Buffer.byteLength('secret source ??'),
     timedCount: 0, totalDurationMs: null, maxDurationMs: null,
   });
   assert.equal(report.activity.codegraph.count, 1);
@@ -52,6 +52,45 @@ test('flags token and answer regressions', () => {
   assert.equal(report.checks.withinTokenBudget, false);
   assert.deepEqual(report.checks.requiredMatches, [false]);
   assert.deepEqual(report.checks.forbiddenAbsent, [false]);
+});
+
+test('requires a successful CodeGraph call for the on arm and zero attempts for the off arm', () => {
+  const call = events.find(event => event.item?.server === 'codegraph').item;
+  const withCalls = (...calls) => [
+    ...events.filter(event => event.item?.server !== 'codegraph').slice(0, -2),
+    ...calls,
+    ...events.slice(-2),
+  ].map(event => JSON.stringify(event)).join('\n');
+  const goodCall = { type: 'item.completed', item: call };
+  const started = { type: 'item.started', item: { ...call, status: 'in_progress', result: null } };
+  const updated = { ...started, type: 'item.updated' };
+  const failed = item => ({ type: 'item.completed', item: { ...call, ...item } });
+  const invalid = [
+    started,
+    updated,
+    failed({ status: 'failed' }),
+    failed({ error: { message: 'tool failed' } }),
+    failed({ result: null }),
+    failed({ result: { content: [], isError: true } }),
+    failed({ result: { content: [], is_error: true } }),
+  ];
+  const otherMcp = { ...goodCall, item: { ...call, server: 'other' } };
+  for (const [calls, attempted, succeeded] of [
+    [[], 0, 0],
+    [[otherMcp], 0, 0],
+    [[started, goodCall], 1, 1],
+    ...invalid.map(event => [[event], 1, 0]),
+  ]) {
+    for (const [arm, expected] of [['on', succeeded > 0], ['off', attempted === 0]]) {
+      const { code, report } = replay(withCalls(...calls), '--codegraph-arm', arm,
+        '--require', 'Expected test', '--max-tokens', '140');
+      assert.deepEqual(report.codegraphCalls, { attempted, succeeded });
+      assert.equal(report.codegraphArm, arm);
+      assert.equal(report.checks.codegraphArmMatches, expected);
+      assert.equal(report.passed, expected);
+      assert.equal(code, Number(!expected));
+    }
+  }
 });
 
 test('fails on malformed, incomplete, usage-free, or multi-turn streams', () => {

@@ -35,18 +35,29 @@ steps. Optional counts that Codex omits appear as `null`. The output contains
 metrics and check outcomes only. The monitor keeps prompts, command text, tool
 payloads and final answers out of its reports.
 
-For a comparison, run the same prompts against the same target commit, with the
-same Codex version and model, once per configuration. Set `--model` to record the
-requested model. Compare tool payload bytes, cached and uncached input, output,
-wall time and answer checks together. Use repeated runs if you need to estimate
-variance in live model behavior.
+For a comparison, use the same prompt, target commit, Codex version, model, and
+answer checks for both arms. Set `--model` on both live runs. Enable the MCP server
+named `codegraph` for the on arm and disable it for the off arm. Pass
+`--codegraph-arm on` and `--codegraph-arm off` respectively in either live or
+replay mode. The monitor validates the observed trace and leaves server
+configuration to the runner. The on arm requires a successful, completed
+CodeGraph MCP result. The off arm fails on any observed CodeGraph MCP attempt,
+including failed and unfinished calls. This check covers calls to the MCP
+server named `codegraph`. Keep the standalone CodeGraph CLI unavailable in the
+off environment as well if it would otherwise be accessible.
+
+Compare tool payload bytes, cached and uncached input, output, wall time, and
+answer checks together. Use repeated runs if you need to estimate variance in
+live model behavior.
 
 The command exits nonzero on incomplete runs, missing usage, malformed JSONL,
 process failures and failed checks. Repeat `--require` or `--forbid` to check
 case-sensitive substrings in the final agent message. These are deterministic
 checks for evidence such as expected paths and symbols. Use the test selection
-suite to validate graph behavior directly. The live timeout defaults to five
-minutes and is configurable with `--timeout-ms`.
+suite to validate graph behavior directly. `--max-tokens` checks reported usage
+after the run has finished. Exceeding it fails the report, and the run can
+already have spent those tokens. The live timeout defaults to five minutes and
+is configurable with `--timeout-ms`.
 
 The pull request workflow runs the multilingual test selection suites and
 replays synthetic Codex events to check aggregation, privacy and budgets. CI

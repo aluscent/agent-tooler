@@ -44,6 +44,8 @@ function bytes(value) {
 
 async function observe(stream, elapsed) {
   const active = new Map();
+  const codegraphCalls = new Set();
+  const successfulCodegraphCalls = new Set();
   const groups = {};
   let answer = '';
   let usage = null;
@@ -87,6 +89,10 @@ async function observe(stream, elapsed) {
     const item = event.item;
     if (typeof item?.id !== 'string') continue;
     if (event.type === 'item.started' && !active.has(item.id)) active.set(item.id, now);
+    const isCodeGraph = item.type === 'mcp_tool_call' && item.server === 'codegraph';
+    if (isCodeGraph && ['item.started', 'item.updated', 'item.completed'].includes(event.type)) {
+      codegraphCalls.add(item.id);
+    }
     if (event.type !== 'item.completed') continue;
 
     const category = activity(item);
@@ -95,8 +101,14 @@ async function observe(stream, elapsed) {
       timedCount: 0, totalDurationMs: null, maxDurationMs: null,
     };
     group.count++;
-    if (item.status === 'failed' || item.error || item.exit_code > 0 || item.exit_code < 0 || category === 'error') {
+    const failed = item.status === 'failed' || Boolean(item.error) ||
+      item.exit_code > 0 || item.exit_code < 0 || category === 'error' ||
+      (item.type === 'mcp_tool_call' && (item.result?.isError === true || item.result?.is_error === true));
+    if (failed) {
       group.failed++;
+    }
+    if (isCodeGraph && !failed && item.status === 'completed' && Array.isArray(item.result?.content)) {
+      successfulCodegraphCalls.add(item.id);
     }
     group.argumentBytes += bytes(item.command ?? item.arguments ?? item.query);
     group.resultBytes += bytes(item.aggregated_output ?? item.result ?? item.text ?? item.error);
@@ -117,6 +129,7 @@ async function observe(stream, elapsed) {
   return {
     answer, usage, outcome, completedTurns, malformedLines, streamErrors,
     firstEventMs, firstAnswerMs, unfinishedItems: active.size, activity: groups,
+    codegraphCalls: { attempted: codegraphCalls.size, succeeded: successfulCodegraphCalls.size },
   };
 }
 
@@ -132,6 +145,7 @@ async function main() {
       model: { type: 'string' },
       require: { type: 'string', multiple: true, default: [] },
       forbid: { type: 'string', multiple: true, default: [] },
+      'codegraph-arm': { type: 'string' },
       'max-tokens': { type: 'string' },
       'timeout-ms': { type: 'string' },
     },
@@ -145,6 +159,10 @@ async function main() {
   }
   if ([...values.require, ...values.forbid].some(value => !value.trim())) {
     throw new Error('Answer checks require nonempty strings.');
+  }
+  const codegraphArm = values['codegraph-arm'] ?? null;
+  if (codegraphArm !== null && !['on', 'off'].includes(codegraphArm)) {
+    throw new Error('Invalid --codegraph-arm: expected on or off.');
   }
   for (const name of ['max-tokens', 'timeout-ms']) {
     const value = values[name];
@@ -209,14 +227,16 @@ async function main() {
     processSucceeded: mode === 'report' || (!timedOut && !launchFailed && processExitCode === 0),
     requiredMatches: values.require.map(fragment => answer.includes(fragment)),
     forbiddenAbsent: values.forbid.map(fragment => !answer.includes(fragment)),
+    codegraphArmMatches: codegraphArm === 'on' ? metrics.codegraphCalls.succeeded > 0
+      : codegraphArm === 'off' ? metrics.codegraphCalls.attempted === 0 : null,
     withinTokenBudget: values['max-tokens'] === undefined ? null
       : totalTokens != null && totalTokens <= Number(values['max-tokens']),
   };
   const passed = checks.completed && checks.validJsonLines && checks.usageAvailable && checks.processSucceeded &&
     checks.requiredMatches.every(Boolean) && checks.forbiddenAbsent.every(Boolean) &&
-    checks.withinTokenBudget !== false;
+    checks.codegraphArmMatches !== false && checks.withinTokenBudget !== false;
   console.log(JSON.stringify({
-    schemaVersion: 1, mode, phase: values.phase, requestedModel: values.model ?? null,
+    schemaVersion: 1, mode, phase: values.phase, requestedModel: values.model ?? null, codegraphArm,
     ...metrics, totalTokens, uncachedInputTokens, elapsedMs, processExitCode, processSignal,
     stderrBytes, timedOut, launchFailed, checks, passed,
   }, null, 2));
