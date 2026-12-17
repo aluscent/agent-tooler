@@ -26,7 +26,7 @@ import {
 export function getMcpServerConfig(): { type: string; command: string; args: string[] } {
   return {
     type: 'stdio',
-    command: 'codegraph',
+    command: 'agent-tooler',
     args: ['serve', '--mcp'],
   };
 }
@@ -103,7 +103,7 @@ export function readJsonFile(filePath: string): Record<string, any> {
  * written: the launcher on PATH is `codegraph.cmd` on Windows, and a config
  * file can carry the other platform's form across a sync.
  */
-export const PROMPT_HOOK_FORMS = ['codegraph prompt-hook', 'codegraph.cmd prompt-hook'];
+export const PROMPT_HOOK_FORMS = ['agent-tooler prompt-hook', 'agent-tooler.cmd prompt-hook', 'codegraph prompt-hook', 'codegraph.cmd prompt-hook'];
 
 /**
  * Whether a hook command runs `codegraph prompt-hook`. Matched by substring so

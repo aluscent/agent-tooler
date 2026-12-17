@@ -1,14 +1,15 @@
 {
-  "name": "@colbymchenry/codegraph",
+  "name": "@aluscent/agent-tooler",
   "version": "1.6.7",
-  "description": "Supercharge AI coding agents with semantic code intelligence — surgical context, fewer tool calls, faster answers. 100% local.",
+  "description": "Agent Tooler: supercharge AI coding agents with semantic code intelligence — surgical context, fewer tool calls, faster answers. 100% local.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/colbymchenry/codegraph.git"
+    "url": "git+https://github.com/aluscent/agent-tooler.git"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
+    "agent-tooler": "./dist/bin/codegraph.js",
     "codegraph": "./dist/bin/codegraph.js"
   },
   "files": [

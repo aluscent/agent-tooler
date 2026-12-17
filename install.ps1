@@ -3,15 +3,15 @@
 # Downloads a self-contained bundle (a vendored Node runtime + the app) from
 # GitHub Releases. No Node.js, no build tools required.
 #
-#   irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/aluscent/agent-tooler/main/install.ps1 | iex
 #
-# Upgrade with `codegraph upgrade` (or just re-run this -- safe even while agent
+# Upgrade with `agent-tooler upgrade` (or just re-run this -- safe even while agent
 # sessions are running CodeGraph). To uninstall: remove
-# $env:LOCALAPPDATA\codegraph and drop its \current\bin entry from your user PATH.
+# $env:LOCALAPPDATA\agent-tooler and drop its \current\bin entry from your user PATH.
 #
 # Environment:
 #   CODEGRAPH_VERSION      release tag to install (default: latest)
-#   CODEGRAPH_INSTALL_DIR  install location (default: %LOCALAPPDATA%\codegraph)
+#   CODEGRAPH_INSTALL_DIR  install location (default: %LOCALAPPDATA%\agent-tooler)
 
 $ErrorActionPreference = 'Stop'
 
@@ -69,9 +69,9 @@ function Install-CodeGraphFiles([string]$Stage, [string]$Dest) {
     $lost = Undo-Logged
     $msg = "Could not replace $at ($($x.Message))."
     if ($lost) {
-      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running codegraph commands, then reinstall: irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex"
+      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running agent-tooler commands, then reinstall: irm https://raw.githubusercontent.com/aluscent/agent-tooler/main/install.ps1 | iex"
     } else {
-      $msg += " Nothing was changed: the existing install still works. If another program has CodeGraph's files open, close your agent sessions (they run the CodeGraph MCP server) and any running codegraph commands, then try again."
+      $msg += " Nothing was changed: the existing install still works. If another program has CodeGraph's files open, close your agent sessions (they run the CodeGraph MCP server) and any running agent-tooler commands, then try again."
     }
     $e = New-Object System.Exception($msg); $e.Data['codegraphDamaged'] = [bool]$lost; throw $e
   } finally {
@@ -89,8 +89,8 @@ function Install-CodeGraphFiles([string]$Stage, [string]$Dest) {
 }
 # <<< Install-CodeGraphFiles
 
-$repo = 'colbymchenry/codegraph'
-$installDir = if ($env:CODEGRAPH_INSTALL_DIR) { $env:CODEGRAPH_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'codegraph' }
+$repo = 'aluscent/agent-tooler'
+$installDir = if ($env:CODEGRAPH_INSTALL_DIR) { $env:CODEGRAPH_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'agent-tooler' }
 
 # 1. Detect architecture -> target matching the release archives.
 $arch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'arm64' } else { 'x64' }
@@ -101,7 +101,7 @@ $target = "win32-$arch"
 function Resolve-CodeGraphVersion([string]$Pinned, [string]$Repository, [string]$WebBase = 'https://github.com', [string]$ApiBase = 'https://api.github.com') {
   # "Latest" is where github.com/<repo>/releases/latest redirects to
   # (.../releases/tag/vX.Y.Z), read from a HEAD that doesn't follow it, as
-  # install.sh and `codegraph upgrade` do. The GitHub API allows 60
+  # install.sh and `agent-tooler upgrade` do. The GitHub API allows 60
   # unauthenticated requests an hour per IP, then answers 403 -- routine on
   # shared networks and CI (#325) -- so it is only the fallback.
   $version = $Pinned
@@ -169,16 +169,16 @@ if (($userPath -split ';') -notcontains $binDir) {
 Write-Host "Installed to $dest"
 
 # 5. Warn if a different codegraph earlier on PATH will shadow this install.
-# Most often a stale `npm i -g @colbymchenry/codegraph`, whose launcher keeps
-# running its own version-pinned bundle — so `codegraph --version` disagrees
+# Most often a stale `npm i -g @aluscent/agent-tooler`, whose launcher keeps
+# running its own version-pinned bundle — so `agent-tooler --version` disagrees
 # with what we just installed (issue #1071). Check both the persisted PATH a
 # fresh shell sees (Machine + User) and this session's PATH (catches dirs a
 # shell profile injects, e.g. conda / npm).
-$expected = Join-Path $binDir 'codegraph.cmd'
+$expected = Join-Path $binDir 'agent-tooler.cmd'
 function Find-FirstCodegraph([string]$pathStr) {
   foreach ($dir in ($pathStr -split ';')) {
     if (-not $dir) { continue }
-    foreach ($leaf in @('codegraph.cmd', 'codegraph.exe', 'codegraph.bat', 'codegraph.ps1')) {
+    foreach ($leaf in @('agent-tooler.cmd', 'agent-tooler.exe', 'agent-tooler.bat', 'agent-tooler.ps1')) {
       $cand = Join-Path $dir $leaf
       if (Test-Path -LiteralPath $cand) { return $cand }
     }
@@ -195,8 +195,8 @@ if ($shadow) {
   Write-Warning "Another codegraph is earlier on your PATH and will run instead of this install:"
   Write-Warning "  $shadow"
   Write-Warning "  (this install: $expected)"
-  Write-Warning "If 'codegraph --version' shows an unexpected version, remove the other copy"
-  Write-Warning "(e.g. 'npm rm -g @colbymchenry/codegraph') or put '$binDir' first on your PATH."
+  Write-Warning "If 'agent-tooler --version' shows an unexpected version, remove the other copy"
+  Write-Warning "(e.g. 'npm rm -g @aluscent/agent-tooler') or put '$binDir' first on your PATH."
 }
 
-Write-Host "Run: codegraph --help"
+Write-Host "Run: agent-tooler --help"

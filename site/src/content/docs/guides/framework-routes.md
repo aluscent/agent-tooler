@@ -1,9 +1,9 @@
 ---
 title: Framework Routes
-description: CodeGraph links URL patterns to the handlers that serve them.
+description: Agent Tooler links URL patterns to the handlers that serve them.
 ---
 
-CodeGraph detects web-framework routing files and emits `route` nodes linked by `references` edges to their handler classes or functions. Querying the callers of a view or controller then surfaces the URL pattern that binds it.
+Agent Tooler detects web-framework routing files and emits `route` nodes linked by `references` edges to their handler classes or functions. Querying the callers of a view or controller then surfaces the URL pattern that binds it.
 
 | Framework | Shapes recognized |
 |---|---|
@@ -32,7 +32,7 @@ Route resolution is automatic — there's nothing to configure. If a framework f
 
 ## Beyond routes
 
-Some framework wiring connects code that never names its other end, so static parsing can't follow it. CodeGraph links these too, and `codegraph_explore`, callers and impact follow them:
+Some framework wiring connects code that never names its other end, so static parsing can't follow it. Agent Tooler links these too, and `codegraph_explore`, callers and impact follow them:
 
 - **Next.js** — nothing imports an app's `proxy.ts` or `middleware.ts`, yet it runs before every route its `config.matcher` accepts. Each of those routes is linked to it, so its callers are the routes it runs before, and impact shows which routes a change to it reaches.
 - **C# with MediatR** — a `Send` or `Publish` call on the mediator reaches the `Handle` method of the handler for what it sends, whether the handler implements MediatR's interfaces, your project's own, like `ICommandHandler<T>`, or a package's, like the Mediator library's.

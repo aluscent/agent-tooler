@@ -1,4 +1,4 @@
-# ui/ — the `codegraph ui` viewer, and `@colbymchenry/codegraph-ui`
+# ui/ — the `agent-tooler ui` viewer, and `@aluscent/agent-tooler-ui`
 
 One source tree, two builds.
 
@@ -6,7 +6,7 @@ One source tree, two builds.
   built as static files into `../dist/viewer` and served by the CLI over
   loopback.
 - **The library** — the same components, packaged with `svelte-package` into
-  `dist/` as `@colbymchenry/codegraph-ui`, so a host (CodeGraph Pro) renders
+  `dist/` as `@aluscent/agent-tooler-ui`, so a host (CodeGraph Pro) renders
   the Symbol view, the Flow strip and the Map over its **own** graph reads.
 
 They are one tree on purpose. A forked component is a second answer to the same
@@ -48,13 +48,13 @@ and would also leave the static server handing out compiled engine internals.
 `check-ui-build.mjs` re-asserts the compiled engine is intact after every UI
 build so that mistake cannot land twice.
 
-## `@colbymchenry/codegraph-ui`
+## `@aluscent/agent-tooler-ui`
 
 ```svelte
 <script lang="ts">
   import { CodegraphUi, SymbolView, FlowStrip, ArchitectureMap }
-    from '@colbymchenry/codegraph-ui';
-  import '@colbymchenry/codegraph-ui/theme.css';
+    from '@aluscent/agent-tooler-ui';
+  import '@aluscent/agent-tooler-ui/theme.css';
 </script>
 
 <CodegraphUi adapter={myAdapter} nav={myNavigation}>
@@ -154,8 +154,8 @@ host imports may drag a hash router into its application.
 ### Versioning and publishing
 
 The package is versioned with the engine (`scripts/sync-ui-version.mjs` runs on
-every `build:lib`): `@colbymchenry/codegraph-ui@X.Y.Z` is the reader for
-`codegraph@X.Y.Z`, because the payload shapes are versioned with the binary that
+every `build:lib`): `@aluscent/agent-tooler-ui@X.Y.Z` is the reader for
+`agent-tooler@X.Y.Z`, because the payload shapes are versioned with the binary that
 serves them.
 
 It is **prepared, not published.** `"private": true` in `package.json` is the
@@ -205,7 +205,7 @@ The Flow strip's header and the Map's side panel carry **Copy image** (a PNG on
 the clipboard) and **Download SVG** (a file for a README). Both render the
 **light** theme whatever the viewer is set to — an image is read on somebody
 else's screen — with 24px of paper around the drawing, a caption naming the path
-or the root, and a "CodeGraph" mark in the corner.
+or the root, and a "Agent Tooler" mark in the corner.
 
 `export-svg.ts` **serialises the layout object**; it does not scrape the DOM.
 `buildFlowLayout` and `buildMapLayout` already compute every rectangle, port and
