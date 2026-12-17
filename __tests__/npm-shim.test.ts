@@ -39,12 +39,12 @@ function mkTmp(label: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `cg-shim-${label}-`));
 }
 
-// A temp dir standing in for the installed @colbymchenry/codegraph main package.
+// A temp dir standing in for the installed @aluscent/agent-tooler main package.
 function makePkg(version = '9.9.9-test'): string {
   const dir = mkTmp('pkg');
   fs.copyFileSync(SHIM_SRC, path.join(dir, 'npm-shim.js'));
   fs.writeFileSync(path.join(dir, 'package.json'),
-    JSON.stringify({ name: '@colbymchenry/codegraph', version }) + '\n');
+    JSON.stringify({ name: '@aluscent/agent-tooler', version }) + '\n');
   return dir;
 }
 
@@ -104,14 +104,14 @@ describe('npm-shim windowsHide (#1092)', () => {
 describe('npm-shim exit status (#3277)', () => {
   function runStubbedShim(result: { status: number | null; signal: string | null }) {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@aluscent', `agent-tooler-${target}`);
     // Both layouts the shim resolves: Windows' node.exe + entry, and POSIX's launcher.
     for (const file of ['node.exe', path.join('lib', 'dist', 'bin', 'codegraph.js'), path.join('bin', 'codegraph')]) {
       fs.mkdirSync(path.dirname(path.join(platformPkg, file)), { recursive: true });
       fs.writeFileSync(path.join(platformPkg, file), '');
     }
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@aluscent/agent-tooler-${target}`, version: '9.9.9-test' }) + '\n');
     const stub = path.join(pkg, 'stub-spawn.cjs');
     fs.writeFileSync(stub, [
       "const cp = require('child_process');",
@@ -130,13 +130,13 @@ describe('npm-shim exit status (#3277)', () => {
   it('names SIGKILL as a likely out-of-memory kill and exits 137', async () => {
     const r = await runStubbedShim({ status: null, signal: 'SIGKILL' });
     expect(r.status).toBe(137);
-    expect(r.stderr).toBe('codegraph: the process was killed by SIGKILL; the system may have run out of memory.\n');
+    expect(r.stderr).toBe('agent-tooler: the process was killed by SIGKILL; the system may have run out of memory.\n');
   });
 
   it('names another signal and exits 128 plus its number', async () => {
     const r = await runStubbedShim({ status: null, signal: 'SIGTERM' });
     expect(r.status).toBe(143);
-    expect(r.stderr).toBe('codegraph: the process was stopped by SIGTERM.\n');
+    expect(r.stderr).toBe('agent-tooler: the process was stopped by SIGTERM.\n');
   });
 
   it('passes the runtime\'s exit code through, with nothing on stderr', async () => {
@@ -149,10 +149,10 @@ describe('npm-shim exit status (#3277)', () => {
 describe.skipIf(isWindows)('npm-shim launcher', () => {
   it('runs the installed optional-dependency bundle without any download', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@aluscent', `agent-tooler-${target}`);
     writeLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@aluscent/agent-tooler-${target}`, version: '9.9.9-test' }) + '\n');
     const cache = mkTmp('cache');
     const r = await runShim(pkg, ['--probe-abc'], { CODEGRAPH_INSTALL_DIR: cache });
 
@@ -214,7 +214,7 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
 
     expect(r.status).toBe(1);
     expect(r.stderr).toContain(`no prebuilt bundle for ${target}`);
-    expect(r.stderr).toContain(`@colbymchenry/codegraph-${target}`);
+    expect(r.stderr).toContain(`@aluscent/agent-tooler-${target}`);
     expect(r.stderr).toContain('--registry=https://registry.npmjs.org');
     expect(r.stderr).toContain('install.sh');
   });
@@ -225,10 +225,10 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
   // startup. The shim's own parent here is the vitest runner (a real live pid).
   it('threads CODEGRAPH_HOST_PPID to the bundled server (#1185)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@aluscent', `agent-tooler-${target}`);
     writeHostPpidLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@aluscent/agent-tooler-${target}`, version: '9.9.9-test' }) + '\n');
     const r = await runShim(pkg, [], { CODEGRAPH_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(0);
@@ -240,10 +240,10 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
 
   it('does not clobber an already-set CODEGRAPH_HOST_PPID (#1185)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@aluscent', `agent-tooler-${target}`);
     writeHostPpidLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@aluscent/agent-tooler-${target}`, version: '9.9.9-test' }) + '\n');
     // An outer launcher already threaded the true host pid — it must win over
     // the shim's own parent, or a chain of launchers would each overwrite it.
     const r = await runShim(pkg, [], { CODEGRAPH_INSTALL_DIR: mkTmp('cache'), CODEGRAPH_HOST_PPID: '424242' });
@@ -256,17 +256,17 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
   // killer, most often) made the shim exit 1 with nothing on stderr. It names
   // the signal and exits as a shell would, 128 plus its number.
   it.each([
-    ['KILL', 137, 'codegraph: the process was killed by SIGKILL; the system may have run out of memory.'],
-    ['TERM', 143, 'codegraph: the process was stopped by SIGTERM.'],
+    ['KILL', 137, 'agent-tooler: the process was killed by SIGKILL; the system may have run out of memory.'],
+    ['TERM', 143, 'agent-tooler: the process was stopped by SIGTERM.'],
   ])('reports a bundle killed by SIG%s and exits %i (#3277)', async (signal, code, message) => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@aluscent', `agent-tooler-${target}`);
     const binDir = path.join(platformPkg, 'bin');
     fs.mkdirSync(binDir, { recursive: true });
     fs.writeFileSync(path.join(binDir, 'codegraph'), `#!/bin/sh\nkill -${signal} $$\n`);
     fs.chmodSync(path.join(binDir, 'codegraph'), 0o755);
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@aluscent/agent-tooler-${target}`, version: '9.9.9-test' }) + '\n');
     const r = await runShim(pkg, ['index'], { CODEGRAPH_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(code);
@@ -275,13 +275,13 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
 
   it('passes a bundle\'s own exit code through unchanged (#3277)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@aluscent', `agent-tooler-${target}`);
     const binDir = path.join(platformPkg, 'bin');
     fs.mkdirSync(binDir, { recursive: true });
     fs.writeFileSync(path.join(binDir, 'codegraph'), '#!/bin/sh\nexit 3\n');
     fs.chmodSync(path.join(binDir, 'codegraph'), 0o755);
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@aluscent/agent-tooler-${target}`, version: '9.9.9-test' }) + '\n');
     const r = await runShim(pkg, [], { CODEGRAPH_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(3);

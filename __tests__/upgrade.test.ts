@@ -72,7 +72,7 @@ describe('detectInstallMethod', () => {
   });
 
   it('detects a global npm install', () => {
-    const filename = '/usr/local/lib/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js';
+    const filename = '/usr/local/lib/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js';
     const m = detectInstallMethod({
       filename,
       platform: 'linux',
@@ -84,13 +84,13 @@ describe('detectInstallMethod', () => {
 
   it('detects a local (project) npm install as local', () => {
     const cwd = '/home/u/project';
-    const filename = `${cwd}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`;
+    const filename = `${cwd}/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`;
     const m = detectInstallMethod({ filename, platform: 'linux', cwd, exists: bundleExists(new Set([`${cwd}/package.json`])) });
     expect(m).toEqual({ kind: 'npm', scope: 'local', root: cwd });
   });
 
   it('detects an npx run from the _npx cache', () => {
-    const filename = '/home/u/.npm/_npx/abc123/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js';
+    const filename = '/home/u/.npm/_npx/abc123/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js';
     const m = detectInstallMethod({ filename, platform: 'linux', cwd: '/home/u', exists: () => false });
     expect(m).toEqual({ kind: 'npx' });
   });
@@ -101,7 +101,7 @@ describe('detectInstallMethod', () => {
   // install.sh into ~/.codegraph — a second install that loses the PATH race
   // to npm's shim, so `codegraph -v` stays on the old version forever.
   it('detects the npm thin-installer platform package as npm, not bundle', () => {
-    const root = '/usr/local/lib/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-linux-x64';
+    const root = '/usr/local/lib/node_modules/@aluscent/agent-tooler/node_modules/@aluscent/agent-tooler-linux-x64';
     const filename = `${root}/lib/dist/bin/codegraph.js`;
     const present = new Set([`${root}/node`, `${root}/bin/codegraph`]);
     const m = detectInstallMethod({
@@ -115,7 +115,7 @@ describe('detectInstallMethod', () => {
 
   it('detects a project-local thin-installer platform package as npm local', () => {
     const cwd = '/home/u/project';
-    const root = `${cwd}/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-darwin-arm64`;
+    const root = `${cwd}/node_modules/@aluscent/agent-tooler/node_modules/@aluscent/agent-tooler-darwin-arm64`;
     const filename = `${root}/lib/dist/bin/codegraph.js`;
     const present = new Set([`${root}/node`, `${root}/bin/codegraph`, `${cwd}/node_modules/.bin/codegraph`]);
     const m = detectInstallMethod({ filename, platform: 'darwin', cwd, exists: bundleExists(present) });
@@ -123,7 +123,7 @@ describe('detectInstallMethod', () => {
   });
 
   it('still detects an npx run when the cached platform package has the bundle layout', () => {
-    const root = '/home/u/.npm/_npx/abc123/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-linux-x64';
+    const root = '/home/u/.npm/_npx/abc123/node_modules/@aluscent/agent-tooler/node_modules/@aluscent/agent-tooler-linux-x64';
     const filename = `${root}/lib/dist/bin/codegraph.js`;
     const present = new Set([`${root}/node`, `${root}/bin/codegraph`]);
     const m = detectInstallMethod({ filename, platform: 'linux', cwd: '/home/u', exists: bundleExists(present) });
@@ -162,18 +162,18 @@ describe('detectInstallMethod', () => {
     const slash = (p: string | undefined) => p?.replace(/\\/g, '/');
     const winHome = 'C:/Users/X';
     const winPrefix = `${winHome}/AppData/Roaming/npm`;
-    const winThin = `${winPrefix}/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-win32-x64/lib/dist/bin/codegraph.js`;
+    const winThin = `${winPrefix}/node_modules/@aluscent/agent-tooler/node_modules/@aluscent/agent-tooler-win32-x64/lib/dist/bin/codegraph.js`;
 
     it.each([winHome, 'C:/Users', 'C:/', 'C:/Users/X/projects/app'])('a Windows global install under %%APPDATA%%\\npm is global with cwd %s', (cwd) => {
       const present = new Set([`${winPrefix}/codegraph.cmd`, `${winHome}/package.json`]);
-      for (const filename of [winThin, `${winPrefix}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`]) {
+      for (const filename of [winThin, `${winPrefix}/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`]) {
         expect(detectInstallMethod({ filename, platform: 'win32', cwd, exists: bundleExists(present) })).toEqual({ kind: 'npm', scope: 'global' });
       }
     });
 
     it.each(['/home/u', '/', '/home'])('a POSIX global install under nvm in the home folder is global with cwd %s', (cwd) => {
       const prefix = '/home/u/.nvm/versions/node/v22.11.0';
-      const filename = `${prefix}/lib/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`;
+      const filename = `${prefix}/lib/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`;
       const present = new Set([`${prefix}/bin/codegraph`, '/home/u/package.json']);
       expect(detectInstallMethod({ filename, platform: 'linux', cwd, exists: bundleExists(present) })).toEqual({ kind: 'npm', scope: 'global' });
     });
@@ -181,17 +181,17 @@ describe('detectInstallMethod', () => {
     it('a global install under a custom prefix is global from home (~/.npm-global, D:\\tools\\npm)', () => {
       const posix = '/home/u/.npm-global';
       expect(detectInstallMethod({
-        filename: `${posix}/lib/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${posix}/lib/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`,
         platform: 'darwin', cwd: '/home/u', exists: bundleExists(new Set([`${posix}/bin/codegraph`])),
       })).toEqual({ kind: 'npm', scope: 'global' });
       expect(detectInstallMethod({
-        filename: 'D:/tools/npm/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js',
+        filename: 'D:/tools/npm/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js',
         platform: 'win32', cwd: 'D:/', exists: bundleExists(new Set(['D:/tools/npm/codegraph.cmd'])),
       })).toEqual({ kind: 'npm', scope: 'global' });
     });
 
     it('a local install whose project root is the home folder stays local and belongs to the home folder, from any cwd', () => {
-      const filename = `${winHome}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`;
+      const filename = `${winHome}/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`;
       const present = new Set([`${winHome}/package.json`, `${winHome}/node_modules/.bin/codegraph.cmd`, `${winHome}/projects/app/package.json`]);
       // ~/projects/app is a project of its own: npm run there would install into it.
       for (const cwd of [winHome, 'C:/', `${winHome}/projects/app`]) {
@@ -202,7 +202,7 @@ describe('detectInstallMethod', () => {
 
     it('a local install in a project belongs to that project, from any cwd', () => {
       const project = '/home/u/projects/app';
-      const filename = `${project}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`;
+      const filename = `${project}/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`;
       const present = new Set([`${project}/package.json`, `${project}/node_modules/.bin/codegraph`]);
       for (const cwd of [project, `${project}/src`, `${project}/packages/web`, '/home/u', '/', '/home/u/projects/application']) {
         expect(detectInstallMethod({ filename, platform: 'linux', cwd, exists: bundleExists(present) })).toEqual({ kind: 'npm', scope: 'local', root: project });
@@ -211,7 +211,7 @@ describe('detectInstallMethod', () => {
 
     it('npx and bundled installs under the home folder are unaffected by a home cwd', () => {
       expect(detectInstallMethod({
-        filename: `${winHome}/AppData/Local/npm-cache/_npx/1a2b3c/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${winHome}/AppData/Local/npm-cache/_npx/1a2b3c/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`,
         platform: 'win32', cwd: winHome, exists: () => false,
       })).toEqual({ kind: 'npx' });
       const winBundle = `${winHome}/AppData/Local/codegraph/current`;
@@ -230,17 +230,17 @@ describe('detectInstallMethod', () => {
     it('a pnpm, yarn or bun install is named as such, so npm never runs in its folder', () => {
       const pnpm = '/home/u/.local/share/pnpm/global/5';
       expect(detectInstallMethod({
-        filename: `${pnpm}/node_modules/.pnpm/@colbymchenry+codegraph@1.6.2/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${pnpm}/node_modules/.pnpm/@colbymchenry+codegraph@1.6.2/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`,
         platform: 'linux', cwd: '/home/u', exists: bundleExists(new Set([`${pnpm}/package.json`])),
       })).toEqual({ kind: 'package-manager', manager: 'pnpm', global: true });
       const yarn = '/home/u/.config/yarn/global';
       expect(detectInstallMethod({
-        filename: `${yarn}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${yarn}/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`,
         platform: 'linux', cwd: '/home/u', exists: bundleExists(new Set([`${yarn}/package.json`, `${yarn}/yarn.lock`])),
       })).toEqual({ kind: 'package-manager', manager: 'yarn', global: true });
       const project = '/home/u/app';
       expect(detectInstallMethod({
-        filename: `${project}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${project}/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`,
         platform: 'linux', cwd: project, exists: bundleExists(new Set([`${project}/package.json`, `${project}/bun.lock`])),
       })).toEqual({ kind: 'package-manager', manager: 'bun', global: false });
     });
@@ -670,7 +670,7 @@ describe('runUpgrade picks npm\'s scope and folder from the install, not from cw
     const home = 'C:/Users/X';
     const prefix = `${home}/AppData/Roaming/npm`;
     const method = detectInstallMethod({
-      filename: `${prefix}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+      filename: `${prefix}/node_modules/@aluscent/agent-tooler/dist/bin/codegraph.js`,
       platform: 'win32',
       cwd: home,
       exists: (p) => p.replace(/\\/g, '/') === `${prefix}/codegraph.cmd`,
@@ -684,7 +684,7 @@ describe('runUpgrade picks npm\'s scope and folder from the install, not from cw
 
   it('a local install is upgraded in its own project, and the version npm left there is checked', async () => {
     const project = path.join(tmp, 'app');
-    const manifest = path.join(project, 'node_modules', '@colbymchenry', 'codegraph', 'package.json');
+    const manifest = path.join(project, 'node_modules', '@aluscent', 'agent-tooler', 'package.json');
     fs.mkdirSync(path.dirname(manifest), { recursive: true });
     fs.writeFileSync(path.join(project, 'package.json'), '{}\n');
 
@@ -695,12 +695,12 @@ describe('runUpgrade picks npm\'s scope and folder from the install, not from cw
     expect(await runUpgrade({}, stale.deps)).toBe(0);
     expect(npmRun(stale.calls)!).toMatchObject({ cmd: 'npm', args: ['install', `${NPM_PACKAGE}@latest`], cwd: project });
     expect(stale.calls.logs.join('\n')).toContain(`Running: npm install ${NPM_PACKAGE}@latest (in ${project})`);
-    expect(stale.calls.logs.join('\n')).toContain(`npm finished, but ${project} still has CodeGraph v0.9.8.`);
+    expect(stale.calls.logs.join('\n')).toContain(`npm finished, but ${project} still has Agent Tooler v0.9.8.`);
 
     fs.writeFileSync(manifest, JSON.stringify({ version: '0.9.9' }));
     const done = makeDeps({ method, currentVersion: '0.9.8' });
     await runUpgrade({}, done.deps);
-    expect(done.calls.logs.join('\n')).toContain(`✓ ${project} now has CodeGraph v0.9.9.`);
+    expect(done.calls.logs.join('\n')).toContain(`✓ ${project} now has Agent Tooler v0.9.9.`);
   });
 
   it('a local install in a home folder that is a project is upgraded there, even when run from another project inside it', async () => {
@@ -712,7 +712,7 @@ describe('runUpgrade picks npm\'s scope and folder from the install, not from cw
     fs.writeFileSync(path.join(home, 'node_modules', '.bin', 'codegraph'), '');
     fs.writeFileSync(path.join(other, 'package.json'), '{}\n');
     const method = detectInstallMethod({
-      filename: path.join(home, 'node_modules', '@colbymchenry', 'codegraph', 'dist', 'bin', 'codegraph.js'),
+      filename: path.join(home, 'node_modules', '@aluscent', 'agent-tooler', 'dist', 'bin', 'codegraph.js'),
       platform: process.platform,
       cwd: other,
     });
@@ -902,18 +902,18 @@ describe('post-upgrade prompt-hook self-heal', () => {
 // ---------------------------------------------------------------------------
 
 describe('post-upgrade refresh of installed agent surfaces', () => {
-  it('runs `codegraph install --refresh` via the NEW binary after a successful npm upgrade', async () => {
+  it('runs `agent-tooler install --refresh` via the NEW binary after a successful npm upgrade', async () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'agent-tooler',
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
     // The refresh is spawned AFTER the binary swap, so the fresh install
     // (with the current templates) does the writing — not this process.
     const last = calls.runs[calls.runs.length - 1];
-    expect(last?.cmd).toBe('codegraph');
+    expect(last?.cmd).toBe('agent-tooler');
     expect(last?.args).toEqual(['install', '--refresh']);
   });
 
@@ -922,13 +922,13 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
       platform: 'win32',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'agent-tooler',
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
     const last = calls.runs[calls.runs.length - 1];
     expect(last?.cmd).toBe('cmd.exe');
-    expect(last?.args).toEqual(['/d', '/s', '/c', 'codegraph install --refresh']);
+    expect(last?.args).toEqual(['/d', '/s', '/c', 'agent-tooler install --refresh']);
   });
 
   it('skips the refresh when `codegraph` is not resolvable on PATH', async () => {
@@ -939,18 +939,18 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
-    expect(calls.runs.filter((r) => r.cmd === 'codegraph')).toHaveLength(0);
+    expect(calls.runs.filter((r) => r.cmd === 'agent-tooler')).toHaveLength(0);
   });
 
   it('a failing refresh warns but does not fail the upgrade', async () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'agent-tooler',
     });
     deps.run = (cmd, args, env) => {
       calls.runs.push({ cmd, args, env });
-      return cmd === 'codegraph' ? 1 : 0;
+      return cmd === 'agent-tooler' ? 1 : 0;
     };
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
@@ -962,13 +962,13 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
       {
         method: { kind: 'npm', scope: 'global' },
         currentVersion: '0.9.8',
-        hasCommand: (cmd) => cmd === 'codegraph',
+        hasCommand: (cmd) => cmd === 'agent-tooler',
       },
       1
     );
     const code = await runUpgrade({}, deps);
     expect(code).toBe(1);
-    expect(calls.runs.filter((r) => r.cmd === 'codegraph')).toHaveLength(0);
+    expect(calls.runs.filter((r) => r.cmd === 'agent-tooler')).toHaveLength(0);
   });
 
   it('respects the CODEGRAPH_NO_INSTALL_REFRESH kill-switch', async () => {
@@ -977,11 +977,11 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
       const { deps, calls } = makeDeps({
         method: { kind: 'npm', scope: 'global' },
         currentVersion: '0.9.8',
-        hasCommand: (cmd) => cmd === 'codegraph',
+        hasCommand: (cmd) => cmd === 'agent-tooler',
       });
       const code = await runUpgrade({}, deps);
       expect(code).toBe(0);
-      expect(calls.runs.filter((r) => r.cmd === 'codegraph')).toHaveLength(0);
+      expect(calls.runs.filter((r) => r.cmd === 'agent-tooler')).toHaveLength(0);
     } finally {
       delete process.env.CODEGRAPH_NO_INSTALL_REFRESH;
     }
@@ -991,15 +991,15 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'agent-tooler',
       capture: () => ({ code: 0, stdout: '0.9.8\n' }), // PATH still serves the OLD version
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
-    // Spawning `codegraph install --refresh` would execute the shadowed stale
+    // Spawning `agent-tooler install --refresh` would execute the shadowed stale
     // binary — the exact staleness the refresh exists to heal.
-    expect(calls.runs.filter((r) => r.cmd === 'codegraph')).toHaveLength(0);
-    expect(calls.logs.join('\n')).toMatch(/run `codegraph install --refresh` once the PATH is fixed/);
+    expect(calls.runs.filter((r) => r.cmd === 'agent-tooler')).toHaveLength(0);
+    expect(calls.logs.join('\n')).toMatch(/run `agent-tooler install --refresh` once the PATH is fixed/);
   });
 });
 
@@ -1053,20 +1053,20 @@ describe('post-upgrade refresh keeps the user\'s instructions files (#2506)', ()
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'agent-tooler',
     });
     // `npm install -g` succeeds without running; the refresh it is followed
     // by runs the real CLI against the private home.
     deps.run = (cmd, args, runEnv) => {
       calls.runs.push({ cmd, args, env: runEnv });
-      if (cmd !== 'codegraph') return 0;
+      if (cmd !== 'agent-tooler') return 0;
       const r = spawnSync(process.execPath, [BIN, ...args], { cwd: work, env, encoding: 'utf-8', timeout: 60_000 });
       return r.status ?? -1;
     };
 
     expect(await runUpgrade({}, deps)).toBe(0);
     const refresh = calls.runs[calls.runs.length - 1];
-    expect(refresh?.cmd).toBe('codegraph');
+    expect(refresh?.cmd).toBe('agent-tooler');
     expect(refresh?.args).toEqual(['install', '--refresh']);
     // OpenCode's own block, naming the tool as OpenCode lists it (#1267).
     expect(fs.readFileSync(agentsMd, 'utf-8')).toBe(notes + OPENCODE_INSTRUCTIONS_BLOCK + '\n');
@@ -1137,12 +1137,12 @@ describe.skipIf(!FILE_SYMLINKS)(`post-upgrade refresh with a link it can't write
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'agent-tooler',
     });
     let refreshOutput = '';
     deps.run = (cmd, args, runEnv) => {
       calls.runs.push({ cmd, args, env: runEnv });
-      if (cmd !== 'codegraph') return 0;
+      if (cmd !== 'agent-tooler') return 0;
       const r = spawnSync(process.execPath, [BIN, ...args], { cwd: work, env, encoding: 'utf-8', timeout: 60_000 });
       refreshOutput = `${r.stdout}\n${r.stderr}`;
       return r.status ?? -1;
@@ -1168,12 +1168,12 @@ describe('post-upgrade version probe', () => {
   it('match: confirms the same terminal already serves the new version', async () => {
     const { deps, calls } = makeDeps({
       ...npmGlobal,
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'agent-tooler',
       capture: () => ({ code: 0, stdout: '0.9.9\n' }),
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
-    expect(calls.captures).toEqual([{ cmd: 'codegraph', args: ['--version'] }]);
+    expect(calls.captures).toEqual([{ cmd: 'agent-tooler', args: ['--version'] }]);
     const out = calls.logs.join('\n');
     expect(out).toMatch(/now reports v0\.9\.9/);
     expect(out).not.toMatch(/Open a new terminal/);
@@ -1182,7 +1182,7 @@ describe('post-upgrade version probe', () => {
   it('mismatch: warns that a shadowing install is still serving the old version', async () => {
     const { deps, calls } = makeDeps({
       ...npmGlobal,
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'agent-tooler',
       capture: () => ({ code: 0, stdout: '0.9.8\n' }),
     });
     const code = await runUpgrade({}, deps);
@@ -1190,7 +1190,7 @@ describe('post-upgrade version probe', () => {
     const out = calls.logs.join('\n');
     expect(out).toMatch(/still reports an older version/);
     expect(out).toMatch(/shadowing/);
-    expect(out).toMatch(/which -a codegraph/);
+    expect(out).toMatch(/which -a agent-tooler/);
   });
 
   it('inconclusive: falls back to the soft new-terminal hint when codegraph is not on PATH', async () => {
@@ -1204,7 +1204,7 @@ describe('post-upgrade version probe', () => {
   it('inconclusive: a failing or unparsable probe never warns about shadowing', async () => {
     const { deps, calls } = makeDeps({
       ...npmGlobal,
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'agent-tooler',
       capture: () => ({ code: 0, stdout: 'something went wrong\n' }),
     });
     const code = await runUpgrade({}, deps);
@@ -1217,7 +1217,7 @@ describe('post-upgrade version probe', () => {
   it('parses the last non-empty line, so a runtime warning above the version is harmless', () => {
     const { deps } = makeDeps({
       ...npmGlobal,
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'agent-tooler',
       capture: () => ({ code: 0, stdout: '(node:1) ExperimentalWarning: blah\nv0.9.9\n\n' }),
     });
     expect(verifyResolvedVersion('v0.9.9', deps)).toBe('match');
@@ -1227,12 +1227,12 @@ describe('post-upgrade version probe', () => {
     const { deps, calls } = makeDeps({
       ...npmGlobal,
       platform: 'win32',
-      hasCommand: (c) => c === 'codegraph' || c === 'npm.cmd',
+      hasCommand: (c) => c === 'agent-tooler' || c === 'npm.cmd',
       capture: () => ({ code: 0, stdout: '0.9.9\r\n' }),
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
-    expect(calls.captures).toEqual([{ cmd: 'cmd.exe', args: ['/d', '/s', '/c', 'codegraph --version'] }]);
+    expect(calls.captures).toEqual([{ cmd: 'cmd.exe', args: ['/d', '/s', '/c', 'agent-tooler --version'] }]);
     expect(calls.logs.join('\n')).toMatch(/now reports v0\.9\.9/);
   });
 
@@ -1240,7 +1240,7 @@ describe('post-upgrade version probe', () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'local' },
       currentVersion: '0.9.8',
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'agent-tooler',
       capture: () => ({ code: 0, stdout: '0.9.7\n' }),
     });
     const code = await runUpgrade({}, deps);
@@ -1251,7 +1251,7 @@ describe('post-upgrade version probe', () => {
 
   it('does not probe after a failed upgrade', async () => {
     const { deps, calls } = makeDeps(
-      { ...npmGlobal, hasCommand: (c) => c === 'codegraph', capture: () => ({ code: 0, stdout: '0.9.9\n' }) },
+      { ...npmGlobal, hasCommand: (c) => c === 'agent-tooler', capture: () => ({ code: 0, stdout: '0.9.9\n' }) },
       1
     );
     const code = await runUpgrade({}, deps);

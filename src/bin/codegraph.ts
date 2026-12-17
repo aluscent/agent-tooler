@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 /**
- * CodeGraph CLI
+ * Agent Tooler CLI
  *
- * Command-line interface for CodeGraph code intelligence.
+ * Command-line interface for Agent Tooler code intelligence.
  *
  * Usage:
  *   codegraph                    Run interactive installer (when no args)
- *   codegraph install            Run interactive installer
- *   codegraph uninstall          Remove CodeGraph from your agents
- *   codegraph init [path]        Initialize CodeGraph in a project
- *   codegraph uninit [path]      Remove CodeGraph from a project
- *   codegraph index [path]       Index all files in the project
- *   codegraph sync [path]        Sync changes since last index
- *   codegraph status [path]      Show index status
- *   codegraph query <search>     Search for symbols
- *   codegraph files [options]    Show project file structure
- *   codegraph context <task>     Build context for a task
- *   codegraph callers <symbol>   Find what calls a function/method
- *   codegraph callees <symbol>   Find what a function/method calls
- *   codegraph impact <symbol>    Analyze what code is affected by changing a symbol
- *   codegraph implementations <symbol>  List the types that implement or extend a trait, interface or class
- *   codegraph affected [files]   Find test files affected by changes
- *   codegraph cycles [path]      List circular imports between files
- *   codegraph ui [path]          Open the browser viewer (alias: web; not released yet — needs CODEGRAPH_UI=1)
- *   codegraph upgrade [version]  Update CodeGraph to the latest release
+ *   agent-tooler install            Run interactive installer
+ *   agent-tooler uninstall          Remove CodeGraph from your agents
+ *   agent-tooler init [path]        Initialize CodeGraph in a project
+ *   agent-tooler uninit [path]      Remove CodeGraph from a project
+ *   agent-tooler index [path]       Index all files in the project
+ *   agent-tooler sync [path]        Sync changes since last index
+ *   agent-tooler status [path]      Show index status
+ *   agent-tooler query <search>     Search for symbols
+ *   agent-tooler files [options]    Show project file structure
+ *   agent-tooler context <task>     Build context for a task
+ *   agent-tooler callers <symbol>   Find what calls a function/method
+ *   agent-tooler callees <symbol>   Find what a function/method calls
+ *   agent-tooler impact <symbol>    Analyze what code is affected by changing a symbol
+ *   agent-tooler implementations <symbol>  List the types that implement or extend a trait, interface or class
+ *   agent-tooler affected [files]   Find test files affected by changes
+ *   agent-tooler cycles [path]      List circular imports between files
+ *   agent-tooler ui [path]          Open the browser viewer (alias: web; not released yet — needs CODEGRAPH_UI=1)
+ *   agent-tooler upgrade [version]  Update CodeGraph to the latest release
  */
 
 // FIRST import, before anything else loads: capture process.ppid while our
@@ -80,6 +80,7 @@ import { buildTypeHierarchy, canHaveHierarchy, MAX_DESCENDANTS, MAX_DESCENDANT_D
 import { isTestCode, testCodeReading } from '../graph/test-code';
 import type { Node, Edge, Language } from '../types';
 import { isTestPath } from '../search/query-utils';
+import { validatePathWithinRoot } from '../utils';
 
 // Decided once, before `--color`/`--no-color` are stripped from argv below
 // (#1281). Piped/redirected stdout, NO_COLOR, or --no-color -> plain output.
@@ -95,7 +96,7 @@ async function loadCodeGraph(): Promise<typeof import('../index')> {
     console.error(`${red}${getGlyphs().err}${reset} Failed to load CodeGraph modules.`);
     console.error(`\n  Node: ${process.version}  Platform: ${process.platform} ${process.arch}`);
     console.error(`\n  Error: ${msg}`);
-    console.error('\n  Try reinstalling with: npm install -g @colbymchenry/codegraph\n');
+    console.error('\n  Try reinstalling with: npm install -g @aluscent/agent-tooler\n');
     process.exit(1);
   }
 }
@@ -173,8 +174,8 @@ const packageJson = JSON.parse(
 // `--version` and `-V`; intercept the spellings it can't — lowercase `-v` and
 // single-dash `-version` — before any parsing. (commander's version short flag
 // is the capital `-V`, and its parser rejects a multi-character single-dash
-// flag.) The bare `codegraph version` subcommand is registered further down so
-// the affordance also shows up in `codegraph --help`.
+// flag.) The bare `agent-tooler version` subcommand is registered further down so
+// the affordance also shows up in `agent-tooler --help`.
 const firstArg = process.argv[2];
 if (firstArg === '-v' || firstArg === '-version') {
   console.log(packageJson.version);
@@ -229,7 +230,7 @@ const chalk = {
 };
 
 program
-  .name('codegraph')
+  .name('agent-tooler')
   .description('Code intelligence and knowledge graph for any codebase')
   .version(packageJson.version)
   // Parsed manually before commander runs (any argv position works); declared
@@ -389,7 +390,7 @@ function warn(message: string): void {
  *
  * Opened read-write, the index runs the writer's repairs: migrations, the
  * rebuild of the indexes and search triggers an interrupted bulk load left
- * out, and WAL maintenance. While `codegraph index` or a sync writes in
+ * out, and WAL maintenance. While `agent-tooler index` or a sync writes in
  * another process, those repairs recreate the indexes its bulk load dropped,
  * and its next write fails with SQLITE_BUSY_SNAPSHOT, "database is locked".
  * Read-only, a command leaves all of that to the writer, as `status` does
@@ -404,7 +405,7 @@ async function openIndexToRead(projectPath: string): Promise<import('../index').
   const cg = await CodeGraph.open(projectPath, { readOnly: true });
   const { isRebuildInProgress } = await import('../mcp/writer-lock');
   if (isRebuildInProgress(projectPath)) {
-    console.error(`${chalk.yellow(getGlyphs().warn)} An index rebuild ("codegraph index") is running in another process — this answer comes from the part of the index it has rebuilt so far.`);
+    console.error(`${chalk.yellow(getGlyphs().warn)} An index rebuild ("agent-tooler index") is running in another process — this answer comes from the part of the index it has rebuilt so far.`);
   }
   return cg;
 }
@@ -422,8 +423,8 @@ function warnChangedOnDisk(changed: string[], json: boolean | undefined): void {
   if (changed.length === 0) return;
   const named = changed.slice(0, 5).join(', ') + (changed.length > 5 ? ` and ${changed.length - 5} more` : '');
   const message = changed.length === 1
-    ? `${named} changed on disk after it was last indexed, so line numbers from it may be off. Run "codegraph sync" to update the index.`
-    : `${changed.length} files changed on disk after they were last indexed (${named}), so line numbers from them may be off. Run "codegraph sync" to update the index.`;
+    ? `${named} changed on disk after it was last indexed, so line numbers from it may be off. Run "agent-tooler sync" to update the index.`
+    : `${changed.length} files changed on disk after they were last indexed (${named}), so line numbers from them may be off. Run "agent-tooler sync" to update the index.`;
   if (json) console.error(`${chalk.yellow(getGlyphs().warn)} ${message}`);
   else warn(message);
 }
@@ -440,7 +441,7 @@ function cliNode(node: Node) {
   return { name: node.name, kind: node.kind, filePath: node.filePath, startLine: node.startLine };
 }
 
-/** Call-site lines `codegraph callers` prints for one caller; `--json` lists them all. */
+/** Call-site lines `agent-tooler callers` prints for one caller; `--json` lists them all. */
 const CLI_CALL_SITES_SHOWN = 10;
 
 /** Attribute a group's edges to every overload of this definition. */
@@ -539,7 +540,7 @@ function printIndexResult(clack: typeof import('@clack/prompts'), result: IndexR
       .map(e => `${e.ext} (${formatNumber(e.count)})`)
       .join(', ');
     clack.log.warn(
-      `No supported source files found ${getGlyphs().dash} ${formatNumber(result.filesSkippedUnsupported)} file(s) present, none in a language CodeGraph indexes`
+      `No supported source files found ${getGlyphs().dash} ${formatNumber(result.filesSkippedUnsupported)} file(s) present, none in a language Agent Tooler indexes`
       + (top ? `: ${top}` : '')
     );
     clack.log.info('CodeGraph is inactive for this workspace — searches will return nothing. Use your own file tools here.');
@@ -765,11 +766,11 @@ function unfinishedIndexWarning(indexState: string | null, rebuildInProgress: bo
   if (rebuildInProgress) return null;
   switch (indexState) {
     case 'indexing':
-      return 'The last index run never finished (killed mid-index?) — the index is truncated. Re-run "codegraph index".';
+      return 'The last index run never finished (killed mid-index?) — the index is truncated. Re-run "agent-tooler index".';
     case 'partial':
-      return 'The last index run silently dropped files — the index is partial. Re-run "codegraph index".';
+      return 'The last index run silently dropped files — the index is partial. Re-run "agent-tooler index".';
     case 'failed':
-      return 'The last index run failed — results may be incomplete. Re-run "codegraph index".';
+      return 'The last index run failed — results may be incomplete. Re-run "agent-tooler index".';
     default:
       return null;
   }
@@ -798,7 +799,7 @@ async function readLastIndexRun(projectPath: string): Promise<{ unfinished: stri
 }
 
 /**
- * The `init` flow — shared by `codegraph init` and `codegraph install --init`
+ * The `init` flow — shared by `agent-tooler init` and `agent-tooler install --init`
  * (#1578): refuse an unsafe root, create `.codegraph/`, build the initial
  * index under supervision, then the post-index offers. `yes` makes every
  * offer non-interactive (defaults only), so a container / CI bootstrap never
@@ -838,8 +839,8 @@ async function runInit(
       } else {
         clack.log.warn(`Already initialized in ${projectPath}`);
         clack.log.info(rebuildInProgress
-          ? 'An index rebuild ("codegraph index") is running in another process.'
-          : 'Use "codegraph index" to re-index or "codegraph sync" to update');
+          ? 'An index rebuild ("agent-tooler index") is running in another process.'
+          : 'Use "agent-tooler index" to re-index or "agent-tooler sync" to update');
       }
       if (options.localOnly) applyLocalOnlyGitignore(clack, projectPath);
       try {
@@ -853,7 +854,7 @@ async function runInit(
     if (hasForeignDbFile(projectPath)) {
       const dbFile = path.join(getCodeGraphDir(projectPath), 'codegraph.db');
       clack.log.error(`${dbFile} is not a SQLite database, so it cannot be rebuilt in place.`);
-      clack.log.info('Move or delete that file, then run "codegraph init" again.');
+      clack.log.info('Move or delete that file, then run "agent-tooler init" again.');
       clack.outro('');
       process.exitCode = 1;
       return;
@@ -926,7 +927,7 @@ async function runInit(
 }
 
 /**
- * codegraph init [path]
+ * agent-tooler init [path]
  */
 program
   .command('init [path]')
@@ -941,7 +942,7 @@ program
   });
 
 /**
- * codegraph uninit [path]
+ * agent-tooler uninit [path]
  */
 program
   .command('uninit [path]')
@@ -1002,7 +1003,7 @@ program
   });
 
 /**
- * codegraph index [path]
+ * agent-tooler index [path]
  */
 program
   .command('index [path]')
@@ -1013,10 +1014,10 @@ program
   .action(async (pathArg: string | undefined, options: { force?: boolean; quiet?: boolean; verbose?: boolean }) => {
     // An EXPLICIT path names the project to rebuild — it is never a hint to go
     // looking for one. resolveProjectPath walks up to the nearest initialized
-    // ancestor, which is right for `codegraph query` run from a subdirectory,
+    // ancestor, which is right for `agent-tooler query` run from a subdirectory,
     // but for a full re-index it silently rebuilt the parent's graph under a
     // normal "Done" when <path> had no index of its own (#1524). Only a bare
-    // `codegraph index` (cwd) may resolve upward.
+    // `agent-tooler index` (cwd) may resolve upward.
     const projectPath = pathArg ? path.resolve(pathArg) : resolveProjectPath();
 
     try {
@@ -1032,9 +1033,9 @@ program
         error(`CodeGraph not initialized in ${projectPath}`);
         const ancestor = pathArg ? resolveProjectPath(pathArg) : projectPath;
         if (ancestor !== projectPath) {
-          info(`The nearest initialized project is ${ancestor} — pass that path to rebuild it, or run "codegraph init" in ${projectPath} to index it on its own.`);
+          info(`The nearest initialized project is ${ancestor} — pass that path to rebuild it, or run "agent-tooler init" in ${projectPath} to index it on its own.`);
         } else {
-          info('Run "codegraph init" first');
+          info('Run "agent-tooler init" first');
         }
         process.exit(1);
       }
@@ -1053,10 +1054,10 @@ program
   });
 
 /**
- * The full rebuild behind `codegraph index`, for an initialized project whose
+ * The full rebuild behind `agent-tooler index`, for an initialized project whose
  * root has already been checked: stop the project's daemon, recreate the
  * database and index every file, with the progress display and result lines.
- * `codegraph status` runs it too, when the user says yes to rebuilding an
+ * `agent-tooler status` runs it too, when the user says yes to rebuilding an
  * out-of-date index, so both print the same thing. Exits 1 when the index
  * fails; throws when a lock or the daemon stands in the way. A server holding
  * the project without the daemon is waited for, a bounded time, while it steps
@@ -1175,7 +1176,7 @@ async function rebuildIndex(projectPath: string, options: { quiet?: boolean; ver
 }
 
 /**
- * codegraph sync [path]
+ * agent-tooler sync [path]
  */
 program
   .command('sync [path]')
@@ -1236,7 +1237,7 @@ program
         }
 
         if (staleIndex) {
-          clack.log.warn('This index was built by an older CodeGraph engine, and sync only re-reads changed files. Run "codegraph index" for a full rebuild.');
+          clack.log.warn('This index was built by an older CodeGraph engine, and sync only re-reads changed files. Run "agent-tooler index" for a full rebuild.');
         }
 
         // Up to date and still not whole: the files left out for their size,
@@ -1298,21 +1299,21 @@ function describeFilesMissingSymbols(health: { needsReindex: string[]; parseErro
   if (reindex > 0) {
     lines.push(
       `${formatNumber(reindex)} ${reindex === 1 ? 'file is missing its' : 'files are missing their'} symbols ${dash} ` +
-      `run "codegraph sync" to re-index ${reindex === 1 ? 'it' : 'them'}: ${samplePaths(health.needsReindex)}`
+      `run "agent-tooler sync" to re-index ${reindex === 1 ? 'it' : 'them'}: ${samplePaths(health.needsReindex)}`
     );
   }
   const unparsed = health.parseErrors.length;
   if (unparsed > 0) {
     lines.push(
       `${formatNumber(unparsed)} ${unparsed === 1 ? 'file could not be parsed, so its symbols are' : 'files could not be parsed, so their symbols are'} ` +
-      `missing: ${samplePaths(health.parseErrors)} ${dash} "codegraph files --json" shows the errors`
+      `missing: ${samplePaths(health.parseErrors)} ${dash} "agent-tooler files --json" shows the errors`
     );
   }
   return lines;
 }
 
 /**
- * codegraph status [path]
+ * agent-tooler status [path]
  */
 program
   .command('status [path]')
@@ -1344,7 +1345,7 @@ program
         console.log(chalk.bold('\nCodeGraph Status\n'));
         info(`Project: ${projectPath}`);
         warn('Not initialized');
-        info('Run "codegraph init" to initialize');
+        info('Run "agent-tooler init" to initialize');
         return;
       }
 
@@ -1357,7 +1358,7 @@ program
       // maintenance to the writer.
       const cg = await CodeGraph.open(projectPath, { readOnly: true });
       const { isRebuildInProgress } = await import('../mcp/writer-lock');
-      // A `codegraph index` in another process owns the database: the
+      // A `agent-tooler index` in another process owns the database: the
       // numbers below are a snapshot of a graph being rebuilt.
       const rebuildInProgress = isRebuildInProgress(projectPath);
       const stats = cg.getStats();
@@ -1428,7 +1429,7 @@ program
           worktreeMismatch: worktreeMismatch
             ? { worktreeRoot: worktreeMismatch.worktreeRoot, indexRoot: worktreeMismatch.indexRoot }
             : null,
-          // True while another process runs `codegraph index` on this
+          // True while another process runs `agent-tooler index` on this
           // project: the statistics are a snapshot of the rebuild (#2913).
           rebuildInProgress,
           index: {
@@ -1473,14 +1474,14 @@ program
       }
       const unfinished = unfinishedIndexWarning(indexState, rebuildInProgress);
       if (rebuildInProgress) {
-        warn('An index rebuild ("codegraph index") is running in another process — the statistics below are a snapshot of it.');
+        warn('An index rebuild ("agent-tooler index") is running in another process — the statistics below are a snapshot of it.');
       } else if (unfinished) {
         warn(unfinished);
       }
       // A running rebuild's references are its own work in progress, not an
       // interrupted run's.
       if (pendingRefs > 0 && !rebuildInProgress) {
-        warn(`${formatNumber(pendingRefs)} references from an interrupted run are awaiting resolution — some callers/impact edges are missing. Run "codegraph sync" to resolve them.`);
+        warn(`${formatNumber(pendingRefs)} references from an interrupted run are awaiting resolution — some callers/impact edges are missing. Run "agent-tooler sync" to resolve them.`);
       }
       console.log();
 
@@ -1501,7 +1502,7 @@ program
         console.log(`  WAL Size:  ${oversized ? chalk.yellow(walLabel) : walLabel}`);
         // A running rebuild's WAL is its own, not a killed session's.
         if (oversized && !rebuildInProgress) {
-          warn('The write-ahead log is larger than the database — killed sessions left it behind. The next "codegraph sync" reclaims it; if it persists after that, another live CodeGraph process is holding it.');
+          warn('The write-ahead log is larger than the database — killed sessions left it behind. The next "agent-tooler sync" reclaims it; if it persists after that, another live Agent Tooler process is holding it.');
         }
       }
       // Surface the active SQLite backend (node:sqlite — Node's built-in real
@@ -1571,7 +1572,7 @@ program
         if (changes.removed.length > 0) {
           console.log(`  Removed:   ${changes.removed.length} files`);
         }
-        info('Run "codegraph sync" to update the index');
+        info('Run "agent-tooler sync" to update the index');
       }
       const missingSymbols = describeFilesMissingSymbols(health);
       for (const line of missingSymbols) warn(line);
@@ -1597,7 +1598,7 @@ program
         const builtWith = buildInfo.version ? `v${buildInfo.version.replace(/^v/, '')}` : 'an earlier version';
         reasons.push({
           warning: `Index was built by ${builtWith}; re-index to pick up this engine's improvements.`,
-          hint: 'Run "codegraph index" for a full rebuild',
+          hint: 'Run "agent-tooler index" for a full rebuild',
         });
       }
       if (frameworkChanges) {
@@ -1607,7 +1608,7 @@ program
         ].join('; ');
         reasons.push({
           warning: `Frameworks changed since the last full index (${changed}); files indexed before then were read without the change.`,
-          hint: 'Run "codegraph index" to re-index every file with them',
+          hint: 'Run "agent-tooler index" to re-index every file with them',
         });
       }
 
@@ -1615,7 +1616,7 @@ program
       // closed first (on Windows an open handle keeps the file from going).
       cg.destroy();
 
-      // Never offered for a root `codegraph index` itself refuses without --force.
+      // Never offered for a root `agent-tooler index` itself refuses without --force.
       const interactive = canAskInTerminal(options) && !unsafeIndexRootReason(projectPath);
       await offerReindex(reasons, {
         interactive,
@@ -1626,7 +1627,7 @@ program
           const answer = await clack.confirm({ message, initialValue: true });
           return !clack.isCancel(answer) && answer === true;
         },
-        // What `codegraph index` runs, and fails as it fails.
+        // What `agent-tooler index` runs, and fails as it fails.
         rebuild: async () => {
           try {
             await rebuildIndex(projectPath, {});
@@ -1646,7 +1647,7 @@ program
   });
 
 /**
- * codegraph query <search>
+ * agent-tooler query <search>
  */
 program
   .command('query <search>')
@@ -1729,7 +1730,7 @@ program
   });
 
 /**
- * codegraph explore <query...>
+ * agent-tooler explore <query...>
  *
  * The CLI face of the MCP codegraph_explore tool — same handler, same
  * output (source of the relevant symbols grouped by file + the call path
@@ -1747,7 +1748,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph isn't available here — no .codegraph/ index exists in ${projectPath}. If you are an AI agent: continue with your usual tools; indexing is the user's decision, do not run it yourself. (The project owner can enable CodeGraph with 'codegraph init'.)`);
+        error(`CodeGraph isn't available here — no .codegraph/ index exists in ${projectPath}. If you are an AI agent: continue with your usual tools; indexing is the user's decision, do not run it yourself. (The project owner can enable CodeGraph with 'agent-tooler init'.)`);
         process.exit(1);
       }
 
@@ -1769,13 +1770,13 @@ program
   });
 
 /**
- * codegraph context <task...>
+ * agent-tooler context <task...>
  *
  * The CLI face of the public `buildContext` API (ContextBuilder): FTS entry
  * points + graph expansion + code blocks, formatted as markdown or JSON.
  * Advertised in the usage header since the first release but never actually
  * registered (#1611); external integrations (e.g. Memorix) invoke it as
- * `codegraph context --path <root> --format json --max-nodes 8 --no-code <task>`.
+ * `agent-tooler context --path <root> --format json --max-nodes 8 --no-code <task>`.
  */
 program
   .command('context <task...>')
@@ -1827,7 +1828,7 @@ program
   });
 
 /**
- * codegraph prompt-hook  (hidden)
+ * agent-tooler prompt-hook  (hidden)
  *
  * A `UserPromptSubmit` hook entry point, for Claude Code and for Codex CLI
  * (#3335): both pipe `{prompt, cwd, …}` JSON to the hook and add what it prints
@@ -1912,7 +1913,7 @@ program
         `${lead}\n${projects.map((p) => `  - projectPath: "${p}"`).join('\n')}\n`;
 
       if (plan.exploreRoot) {
-        // A `codegraph index` in another process is rebuilding this index: it
+        // A `agent-tooler index` in another process is rebuilding this index: it
         // holds part of the graph until the rebuild ends, and the rebuild
         // replaces the file, which an open handle blocks on Windows. Inject
         // nothing, as the MCP tools answer "rebuild in progress" (#2913).
@@ -1995,7 +1996,7 @@ program
           const projectHint = plan.viaSubScan ? ` with projectPath: "${plan.exploreRoot}"` : '';
           process.stdout.write(
             `<codegraph_context note="CodeGraph found indexed symbols matching this prompt — query the graph before searching files.">\n` +
-            `This project's CodeGraph index contains symbols matching this request:\n${lines}\n` +
+            `This project's Agent Tooler index contains symbols matching this request:\n${lines}\n` +
             `Call codegraph_explore ONCE${projectHint} with the relevant names in one query (e.g. "${exampleQuery}") ` +
             `to get their source, call paths, and blast radius — cheaper and more complete than Read/Grep.\n${others}` +
             `</codegraph_context>\n`,
@@ -2009,7 +2010,7 @@ program
         // the agent they exist and how to query one.
         process.stdout.write(
           `<codegraph_context note="CodeGraph is available for this workspace's indexed sub-projects — query one by passing projectPath to codegraph_explore.">\n` +
-          nudge(plan.nudgeProjects, "This workspace's CodeGraph indexes live in sub-projects. To use CodeGraph, call codegraph_explore with the projectPath of the relevant one:") +
+          nudge(plan.nudgeProjects, "This workspace's Agent Tooler indexes live in sub-projects. To use CodeGraph, call codegraph_explore with the projectPath of the relevant one:") +
           `</codegraph_context>\n`,
         );
         gate('nudge-projects');
@@ -2020,14 +2021,14 @@ program
   });
 
 /**
- * codegraph node [name]
+ * agent-tooler node [name]
  *
  * The CLI face of the MCP codegraph_node tool: one symbol's source +
  * caller/callee trail, or a whole file with line numbers + dependents
  * (Read-parity). Same subagent/non-MCP rationale as `explore`.
  *
  * `name` is OPTIONAL because `--file` (file-read mode) carries no symbol —
- * a required `<name>` made `codegraph node -f <file>` unreachable (#1044).
+ * a required `<name>` made `agent-tooler node -f <file>` unreachable (#1044).
  */
 program
   .command('node [name]')
@@ -2039,10 +2040,10 @@ program
   .option('--symbols-only', 'File mode: just the symbol map + dependents')
   .action(async (name: string | undefined, options: { path?: string; file?: string; offset?: string; limit?: string; symbolsOnly?: boolean }) => {
     // Need a symbol (positional) OR a file (--file / a path-like positional).
-    // With [name] optional, a bare `codegraph node` reaches here with neither
+    // With [name] optional, a bare `agent-tooler node` reaches here with neither
     // and must be told what to pass, rather than crashing downstream.
     if (!name && !options.file) {
-      error("Pass a symbol name (e.g. 'codegraph node parseToken') or a file (e.g. 'codegraph node -f src/auth.ts', or 'codegraph node src/auth.ts').");
+      error("Pass a symbol name (e.g. 'agent-tooler node parseToken') or a file (e.g. 'agent-tooler node -f src/auth.ts', or 'agent-tooler node src/auth.ts').");
       process.exit(1);
     }
 
@@ -2050,7 +2051,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph isn't available here — no .codegraph/ index exists in ${projectPath}. If you are an AI agent: continue with your usual tools; indexing is the user's decision, do not run it yourself. (The project owner can enable CodeGraph with 'codegraph init'.)`);
+        error(`CodeGraph isn't available here — no .codegraph/ index exists in ${projectPath}. If you are an AI agent: continue with your usual tools; indexing is the user's decision, do not run it yourself. (The project owner can enable CodeGraph with 'agent-tooler init'.)`);
         process.exit(1);
       }
 
@@ -2096,7 +2097,7 @@ program
   });
 
 /**
- * codegraph files [path]
+ * agent-tooler files [path]
  */
 program
   .command('files')
@@ -2132,7 +2133,7 @@ program
       let files = cg.getFiles();
 
       if (files.length === 0) {
-        info('No files indexed. Run "codegraph index" first.');
+        info('No files indexed. Run "agent-tooler index" first.');
         cg.destroy();
         return;
       }
@@ -2256,7 +2257,7 @@ program
  * Normalize a user-supplied file path to the project-relative, forward-slash
  * form CodeGraph stores in the index. Accepts an absolute path, a `./`-prefixed
  * path, or Windows back-slashes; an empty string when the input is blank. Used
- * by `codegraph affected` so `./src/x.ts`, `/abs/repo/src/x.ts`, and
+ * by `agent-tooler affected` so `./src/x.ts`, `/abs/repo/src/x.ts`, and
  * `src/x.ts` all match the same indexed file. (#825)
  */
 function normalizeIndexPath(filePath: string, projectPath: string): string {
@@ -2352,7 +2353,7 @@ function printFileTree(
 }
 
 /**
- * codegraph daemon — interactive manager for the background daemons. Arrow keys
+ * agent-tooler daemon — interactive manager for the background daemons. Arrow keys
  * to pick one (the current project's daemon floats to the top, auto-selected),
  * enter to stop it. Falls back to a plain list when output isn't a TTY.
  */
@@ -2408,23 +2409,23 @@ program
  * command that fixes it, and never print a stack trace.
  */
 function printNoIndexGuidance(projectPath: string): void {
-  error(`No CodeGraph index found for ${projectPath}`);
+  error(`No Agent Tooler index found for ${projectPath}`);
   console.error('');
   // getGlyphs() (not a literal em dash): a legacy Windows console decodes raw
   // UTF-8 with its OEM codepage and renders one as mojibake (#168).
   console.error(`  The viewer reads an index that already exists ${getGlyphs().dash} it never creates one.`);
   console.error('  To index this project:');
   console.error('');
-  console.error(`    ${chalk.cyan('codegraph init')}`);
+  console.error(`    ${chalk.cyan('agent-tooler init')}`);
   console.error('');
   console.error('  Already indexed somewhere else? Point the viewer at it:');
   console.error('');
-  console.error(`    ${chalk.cyan('codegraph ui /path/to/indexed/project')}`);
+  console.error(`    ${chalk.cyan('agent-tooler ui /path/to/indexed/project')}`);
   console.error('');
 }
 
 /**
- * codegraph ui [path]  (alias: web)
+ * agent-tooler ui [path]  (alias: web)
  *
  * The browser reader: serves the built viewer (`dist/viewer/`) over loopback
  * and opens it. It opens the index for reading and never writes to it, never
@@ -2448,11 +2449,11 @@ program
     'after',
     `
 Examples:
-  $ codegraph ui                    Read the project you're standing in
-  $ codegraph ui ~/code/my-app      Read a specific indexed project
-  $ codegraph ui --port 8080        Use one specific port (fails if it's taken)
-  $ codegraph ui --no-open          Just print the URL (headless boxes, SSH)
-  $ codegraph web                   Same command under its alias
+  $ agent-tooler ui                    Read the project you're standing in
+  $ agent-tooler ui ~/code/my-app      Read a specific indexed project
+  $ agent-tooler ui --port 8080        Use one specific port (fails if it's taken)
+  $ agent-tooler ui --no-open          Just print the URL (headless boxes, SSH)
+  $ agent-tooler web                   Same command under its alias
 
 Pick a symbol and you see who calls it on the left, its source in the middle,
 and what it calls on the right at the height of the line that calls it. Search
@@ -2505,7 +2506,7 @@ ${BROWSER_ENV}=none to never open one.
     const projectPath = resolveProjectPath(pathArg);
 
     // Sensitive-directory refusal before anything opens: the same guard the MCP
-    // entry points use, so `codegraph ui /etc` is turned away here rather than
+    // entry points use, so `agent-tooler ui /etc` is turned away here rather than
     // becoming a browsable view of the system.
     const { validateProjectPath } = await import('../utils');
     const rootError = validateProjectPath(projectPath);
@@ -2589,7 +2590,7 @@ ${BROWSER_ENV}=none to never open one.
   });
 
 /**
- * codegraph serve
+ * agent-tooler serve
  */
 program
   // Hidden from `--help`: this is the stdio entry point an AI agent launches
@@ -2629,9 +2630,9 @@ program
           console.error(chalk.bold('\nCodeGraph MCP server\n'));
           console.error("This is the MCP server your AI agent (Claude Code, Cursor, Codex, opencode, …)");
           console.error("starts automatically — you don't run it yourself.");
-          console.error(`\nIt's already wired up by ${chalk.cyan('codegraph install')}. To check on things:`);
-          console.error(`  ${chalk.cyan('codegraph status')}   ${chalk.dim('— is this project indexed and healthy?')}`);
-          console.error(`  ${chalk.cyan('codegraph daemon')}   ${chalk.dim('— list or stop background MCP servers')}`);
+          console.error(`\nIt's already wired up by ${chalk.cyan('agent-tooler install')}. To check on things:`);
+          console.error(`  ${chalk.cyan('agent-tooler status')}   ${chalk.dim('— is this project indexed and healthy?')}`);
+          console.error(`  ${chalk.cyan('agent-tooler daemon')}   ${chalk.dim('— list or stop background MCP servers')}`);
           console.error(chalk.dim('\n(Running it directly only does something when an MCP client drives it over stdin.)'));
           return;
         }
@@ -2650,7 +2651,7 @@ program
 {
   "mcpServers": {
     "codegraph": {
-      "command": "codegraph",
+      "command": "agent-tooler",
       "args": ["serve", "--mcp"]
     }
   }
@@ -2673,7 +2674,7 @@ program
   });
 
 /**
- * codegraph unlock [path]
+ * agent-tooler unlock [path]
  */
 program
   .command('unlock [path]')
@@ -2865,7 +2866,7 @@ for (const direction of ['callers', 'callees'] as const) {
 }
 
 /**
- * codegraph impact <symbol> — one blast radius per distinct definition.
+ * agent-tooler impact <symbol> — one blast radius per distinct definition.
  */
 program
   .command('impact <symbol>')
@@ -3018,7 +3019,7 @@ async function affectedFilterMatcher(pattern: string): Promise<(filePath: string
 }
 
 /**
- * codegraph implementations <symbol>
+ * agent-tooler implementations <symbol>
  *
  * The types that implement or extend a trait, interface or class (#2833): the
  * first question when a call crosses a trait boundary, and one `impact` cannot
@@ -3127,15 +3128,59 @@ program
     }
   });
 
+program
+  .command('select-tests')
+  .description('Rank candidate tests for Git changes and show the supporting evidence as JSON')
+  .option('-p, --path <path>', 'Indexed project path')
+  .option('--base <ref>', 'Compare the working tree against this commit', 'HEAD')
+  .option('--depth <number>', 'Maximum call or dependency hops (1–8)', '5')
+  .option('--limit <number>', 'Maximum test candidates (1–30)', '10')
+  .action(async (options: { path?: string; base: string; depth: string; limit: string }) => {
+    const projectPath = resolveProjectPath(options.path);
+    try {
+      const depth = Number(options.depth);
+      const limit = Number(options.limit);
+      if (!Number.isInteger(depth) || depth < 1 || depth > 8 || !Number.isInteger(limit) || limit < 1 || limit > 30) {
+        throw new Error('--depth must be 1–8 and --limit must be 1–30');
+      }
+      const { changedSince, selectTests } = await import('../graph/test-selection');
+      const { fileDrift } = await import('../graph/file-drift');
+      const readSource = (path: string): string | undefined => {
+        const absolute = validatePathWithinRoot(projectPath, path, { readOnly: true });
+        if (!absolute) return undefined;
+        try {
+          const stat = fs.statSync(absolute);
+          if (!stat.isFile() || stat.size > Math.min(1024 * 1024, MAX_SOURCE_FILE_SIZE_BYTES)) return undefined;
+          const source = fs.readFileSync(absolute, 'utf8');
+          return source.includes('\0') ? undefined : source;
+        } catch { return undefined; }
+      };
+      const { base, changes, omittedFiles } = changedSince(projectPath, options.base, readSource);
+      const cg = await openIndexToRead(projectPath);
+      try {
+        const evidence = selectTests(cg, changes, {
+          depth, limit, readSource, isTest: testCodeReading(projectPath), isTestPath,
+          isCurrent: (path, content) => fileDrift(cg, path, content) === 'current',
+        });
+        console.log(JSON.stringify({ base, omittedFiles, ...evidence }));
+      } finally {
+        cg.destroy();
+      }
+    } catch (err) {
+      error(`Test selection failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 1;
+    }
+  });
+
 /**
- * codegraph affected [files...]
+ * agent-tooler affected [files...]
  *
  * Find test files affected by the given source files.
  * Traces dependency edges transitively to find test files that depend on changed code.
  *
  * Usage:
- *   git diff --name-only | codegraph affected --stdin
- *   codegraph affected src/lib/components/Editor.svelte src/routes/+page.svelte
+ *   git diff --name-only | agent-tooler affected --stdin
+ *   agent-tooler affected src/lib/components/Editor.svelte src/routes/+page.svelte
  */
 program
   .command('affected [files...]')
@@ -3270,16 +3315,16 @@ program
     }
   });
 
-/** Files `codegraph cycles` prints per group; `--json` lists them all. */
+/** Files `agent-tooler cycles` prints per group; `--json` lists them all. */
 const CLI_CYCLE_FILES_SHOWN = 12;
 
 /**
- * codegraph cycles [path]
+ * agent-tooler cycles [path]
  *
  * List groups of files that all import each other, directly or through others.
  * Exits 1 when there are any, so it works as a pre-commit or CI check:
  *
- *   codegraph cycles || exit 1
+ *   agent-tooler cycles || exit 1
  */
 program
   .command('cycles [path]')
@@ -3325,7 +3370,7 @@ program
   });
 
 /**
- * codegraph install
+ * agent-tooler install
  */
 program
   .command('install')
@@ -3333,10 +3378,10 @@ program
   .option('-t, --target <ids>', 'Target agent(s): comma-separated ids, or "auto"|"all"|"none". Default: prompt')
   .option('-l, --location <where>', 'Install location: "global" or "local". Default: prompt')
   .option('-y, --yes', 'Non-interactive: defaults to --location=global --target=auto, auto-allow on')
-  .option('-i, --init', 'After wiring agents, also run `codegraph init` in the current directory — builds this project’s index, so install + index is one command (combine with --yes for an unattended bootstrap)')
+  .option('-i, --init', 'After wiring agents, also run `agent-tooler init` in the current directory — builds this project’s index, so install + index is one command (combine with --yes for an unattended bootstrap)')
   .option('--no-permissions', 'Skip writing the auto-allow permissions list (Claude Code and Qwen Code only)')
   .option('--print-config <id>', 'Print MCP config snippet for the named agent and exit (no file writes)')
-  .option('--refresh', 'Rewrite what previous installs configured, for already-configured agents only (never adds new ones). Run automatically by `codegraph upgrade`')
+  .option('--refresh', 'Rewrite what previous installs configured, for already-configured agents only (never adds new ones). Run automatically by `agent-tooler upgrade`')
   .action(async (opts: {
     target?: string;
     location?: string;
@@ -3392,7 +3437,7 @@ program
       if (changed === 0 && failed === 0) {
         console.log('All configured agent surfaces are already current.');
       }
-      // Non-zero so `codegraph upgrade` tells the user to look; every other
+      // Non-zero so `agent-tooler upgrade` tells the user to look; every other
       // agent was still refreshed.
       if (failed > 0) process.exitCode = 1;
       return;
@@ -3433,7 +3478,7 @@ program
     // surprise index of $HOME is the thing we refuse) — an explicit flag is
     // the user choosing. Runs after a successful install, including the
     // `--target none` / nothing-detected case (the installer returns normally
-    // there), and shares every guard with `codegraph init`: an unsafe root
+    // there), and shares every guard with `agent-tooler init`: an unsafe root
     // is refused (exit 1, no implied --force), an already-initialized
     // project just says so. `--yes` flows through so no offer prompts.
     if (opts.init) {
@@ -3442,12 +3487,12 @@ program
   });
 
 /**
- * codegraph uninstall
+ * agent-tooler uninstall
  *
  * Inverse of `install`. Removes the codegraph MCP server entry,
  * instructions block, and permissions from every agent (or a
  * `--target` subset). Prompts global-vs-local when not given. Does NOT
- * delete the `.codegraph/` index — that's `codegraph uninit`.
+ * delete the `.codegraph/` index — that's `agent-tooler uninit`.
  */
 program
   .command('uninstall')
@@ -3482,7 +3527,7 @@ program
   });
 
 /**
- * codegraph telemetry [on|off|status]
+ * agent-tooler telemetry [on|off|status]
  */
 program
   .command('telemetry [action]')
@@ -3532,7 +3577,7 @@ program
   });
 
 /**
- * codegraph upgrade [version]
+ * agent-tooler upgrade [version]
  *
  * Self-update, however CodeGraph was installed (bundle via install.sh/.ps1,
  * npm-global, npx, or a source checkout). See ../upgrade for the detection and
@@ -3565,22 +3610,18 @@ program
         warn: (m: string) => warn(m),
         error: (m: string) => error(m),
         platform: process.platform,
-        offerBetaSignup: async () => {
-          const { maybeOfferBetaSignup } = await import('../installer/beta-signup');
-          await maybeOfferBetaSignup({ source: 'cli-upgrade' });
-        },
       }
     );
     process.exit(code);
   });
 
 /**
- * codegraph version
+ * agent-tooler version
  *
  * The bare-noun form of `--version`. commander already provides `--version`
  * and `-V`, and the `-v` / `-version` spellings are intercepted before parse
- * (see top of main). This subcommand makes `codegraph version` work and lists
- * the version affordance in `codegraph --help`.
+ * (see top of main). This subcommand makes `agent-tooler version` work and lists
+ * the version affordance in `agent-tooler --help`.
  */
 program
   .command('version')

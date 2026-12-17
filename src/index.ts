@@ -3484,4 +3484,5 @@ export class CodeGraph {
 }
 
 // Default export
+export { CodeGraph as AgentTooler };
 export default CodeGraph;

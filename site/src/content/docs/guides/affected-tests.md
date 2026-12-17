@@ -3,12 +3,12 @@ title: Affected Tests in CI
 description: Run only the tests a change actually touches.
 ---
 
-`codegraph affected` traces import dependencies transitively to find which test files are affected by a set of changed source files — so CI can run only the relevant tests.
+`agent-tooler affected` traces import dependencies transitively to find which test files are affected by a set of changed source files — so CI can run only the relevant tests.
 
 ```bash
-codegraph affected src/utils.ts src/api.ts          # pass files as arguments
-git diff --name-only | codegraph affected --stdin    # pipe from git diff
-codegraph affected src/auth.ts --filter "e2e/*"      # custom test-file pattern
+agent-tooler affected src/utils.ts src/api.ts          # pass files as arguments
+git diff --name-only | agent-tooler affected --stdin    # pipe from git diff
+agent-tooler affected src/auth.ts --filter "e2e/*"      # custom test-file pattern
 ```
 
 ## Options
@@ -40,13 +40,13 @@ So `tests/**/*.py` also takes `tests/x.py`, directly in `tests/`, and `tests/*.p
 
 ## Across a process boundary
 
-CodeGraph links a client's HTTP call to the route that serves it, a queue job to its consumer and an event to its handler, so `codegraph_explore` can follow a request from one side to the other. `affected` stops at those links: a test on the other side mocks the boundary, the way an Angular service's spec stubs its HTTP client, so a change to the Spring controller the service calls doesn't affect that spec. Pass `--cross-tier` to follow them too, when your tests make the real call, as end-to-end tests do.
+Agent Tooler links a client's HTTP call to the route that serves it, a queue job to its consumer and an event to its handler, so `codegraph_explore` can follow a request from one side to the other. `affected` stops at those links: a test on the other side mocks the boundary, the way an Angular service's spec stubs its HTTP client, so a change to the Spring controller the service calls doesn't affect that spec. Pass `--cross-tier` to follow them too, when your tests make the real call, as end-to-end tests do.
 
 ## CI / hook example
 
 ```bash
 #!/usr/bin/env bash
-AFFECTED=$(git diff --name-only HEAD | codegraph affected --stdin --quiet)
+AFFECTED=$(git diff --name-only HEAD | agent-tooler affected --stdin --quiet)
 if [ -n "$AFFECTED" ]; then
   npx vitest run $AFFECTED
 fi

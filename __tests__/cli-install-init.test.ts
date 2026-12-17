@@ -116,7 +116,7 @@ describe('codegraph install --init / init --yes (#1578)', () => {
  */
 describe('codegraph init on an index whose last run did not finish (#3228)', () => {
   let tempDir: string;
-  const USUAL_HINT = 'Use "codegraph index" to re-index or "codegraph sync" to update';
+  const USUAL_HINT = 'Use "agent-tooler index" to re-index or "agent-tooler sync" to update';
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-init-unfinished-'));
@@ -154,7 +154,7 @@ describe('codegraph init on an index whose last run did not finish (#3228)', () 
       expect(r.status, r.stdout + r.stderr).toBe(0);
       expect(r.stdout).toContain('its index is incomplete');
       expect(r.stdout).toContain(words);
-      expect(r.stdout).toContain('Re-run "codegraph index"');
+      expect(r.stdout).toContain('Re-run "agent-tooler index"');
       expect(r.stdout).not.toContain('Already initialized');
       expect(r.stdout).not.toContain(USUAL_HINT);
     }
@@ -177,7 +177,7 @@ describe('codegraph init on an index whose last run did not finish (#3228)', () 
     const r = runCodegraph(['init', '--yes'], tempDir);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain('Already initialized');
-    expect(r.stdout).toContain('An index rebuild ("codegraph index") is running in another process');
+    expect(r.stdout).toContain('An index rebuild ("agent-tooler index") is running in another process');
     expect(r.stdout).not.toContain('never finished');
 
     // The same lock left by a process that is gone is no rebuild.
