@@ -48,7 +48,7 @@ function mkTmpDir(label: string): string {
 }
 
 describe('standalone installer Windows shell guidance (#1294)', () => {
-  const command = 'irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex';
+  const command = 'irm https://raw.githubusercontent.com/aluscent/agent-tooler/main/install.ps1 | iex';
   const source = fs.readFileSync(path.join(__dirname, '..', 'install.sh'), 'utf8');
 
   // Stub uname and downloads, but execute the complete shipped installer.
@@ -293,8 +293,8 @@ describe('Installer targets — partial-state idempotency', () => {
     // harnesses read AGENTS.md but never the MCP initialize instructions).
     expect(fs.existsSync(agentsMd)).toBe(true);
     const body = fs.readFileSync(agentsMd, 'utf-8');
-    expect(body).toContain('## CodeGraph');
-    expect(body).toContain('codegraph explore');
+    expect(body).toContain('## Agent Tooler');
+    expect(body).toContain('agent-tooler explore');
     // Re-install is fully unchanged (byte-equal block → idempotent).
     const second = codex.install('global', { autoAllow: false });
     for (const f of second.files) expect(f.action).toBe('unchanged');
@@ -314,7 +314,7 @@ describe('Installer targets — partial-state idempotency', () => {
     expect(body).toContain('Be terse.');
     // Self-heal: the stale pre-#529 body is gone, the current block is in.
     expect(body).not.toContain('Prefer `codegraph_search`');
-    expect(body).toContain('codegraph explore');
+    expect(body).toContain('agent-tooler explore');
     const mdEntry = result.files.find((f) => f.path.endsWith('AGENTS.md'));
     expect(mdEntry?.action).toBe('updated');
   });
@@ -331,7 +331,7 @@ describe('Installer targets — partial-state idempotency', () => {
 
     const toml = fs.readFileSync(path.join(process.cwd(), '.codex', 'config.toml'), 'utf-8');
     expect(toml).toContain('[mcp_servers.codegraph]');
-    expect(fs.readFileSync(path.join(process.cwd(), 'AGENTS.md'), 'utf-8')).toContain('codegraph explore');
+    expect(fs.readFileSync(path.join(process.cwd(), 'AGENTS.md'), 'utf-8')).toContain('agent-tooler explore');
 
     // The project layer is only applied in a trusted project, so say so
     // instead of reporting a silent success.
@@ -427,7 +427,7 @@ describe('Installer targets — partial-state idempotency', () => {
     const result = opencode.install('global', { autoAllow: true });
     const agentsMd = path.join(tmpHome, '.config', 'opencode', 'AGENTS.md');
     expect(fs.existsSync(agentsMd)).toBe(true);
-    expect(fs.readFileSync(agentsMd, 'utf-8')).toContain('codegraph explore');
+    expect(fs.readFileSync(agentsMd, 'utf-8')).toContain('agent-tooler explore');
     expect(result.files.find((f) => f.path.endsWith('AGENTS.md'))?.action).toBe('created');
   });
 
@@ -444,7 +444,7 @@ describe('Installer targets — partial-state idempotency', () => {
     expect(body).toContain('# My personal opencode instructions');
     expect(body).toContain('Always respond in pirate.');
     expect(body).not.toContain('Prefer `codegraph_search`');
-    expect(body).toContain('codegraph explore');
+    expect(body).toContain('agent-tooler explore');
     expect(result.files.find((f) => f.path.endsWith('AGENTS.md'))?.action).toBe('updated');
   });
 
@@ -481,10 +481,10 @@ describe('Installer targets — partial-state idempotency', () => {
     expect(result.files.some((f) => f.path === settings)).toBe(true);
     expect(result.files.some((f) => f.path === geminiMd)).toBe(true);
     expect(fs.existsSync(geminiMd)).toBe(true);
-    expect(fs.readFileSync(geminiMd, 'utf-8')).toContain('codegraph explore');
+    expect(fs.readFileSync(geminiMd, 'utf-8')).toContain('agent-tooler explore');
 
     const cfg = JSON.parse(fs.readFileSync(settings, 'utf-8'));
-    expect(cfg.mcpServers.codegraph).toEqual({ type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'] });
+    expect(cfg.mcpServers.codegraph).toEqual({ type: 'stdio', command: 'agent-tooler', args: ['serve', '--mcp'] });
   });
 
   it('gemini: install preserves pre-existing settings (security.auth survives)', () => {
@@ -551,7 +551,7 @@ describe('Installer targets — partial-state idempotency', () => {
     expect(fs.existsSync(steering)).toBe(false);
 
     const cfg = JSON.parse(fs.readFileSync(mcp, 'utf-8'));
-    expect(cfg.mcpServers.codegraph).toEqual({ type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'] });
+    expect(cfg.mcpServers.codegraph).toEqual({ type: 'stdio', command: 'agent-tooler', args: ['serve', '--mcp'] });
   });
 
   it('kiro: install deletes a leftover steering codegraph.md (self-heal) (#529)', () => {
@@ -699,7 +699,7 @@ describe('Installer targets — partial-state idempotency', () => {
     const legacyFile = path.join(tmpHome, '.gemini', 'antigravity', 'mcp_config.json');
     fs.mkdirSync(path.dirname(legacyFile), { recursive: true });
     fs.writeFileSync(legacyFile, JSON.stringify({
-      mcpServers: { codegraph: { command: 'codegraph', args: ['serve', '--mcp'] } },
+      mcpServers: { codegraph: { command: 'agent-tooler', args: ['serve', '--mcp'] } },
     }, null, 2) + '\n');
     fs.mkdirSync(path.join(tmpHome, '.gemini', 'config'), { recursive: true });
     fs.writeFileSync(path.join(tmpHome, '.gemini', 'config', '.migrated'), '');
@@ -778,10 +778,10 @@ describe('Installer targets — partial-state idempotency', () => {
     fs.mkdirSync(path.dirname(legacy), { recursive: true });
     fs.mkdirSync(path.dirname(unified), { recursive: true });
     fs.writeFileSync(legacy, JSON.stringify({
-      mcpServers: { codegraph: { command: 'codegraph', args: ['serve', '--mcp'] } },
+      mcpServers: { codegraph: { command: 'agent-tooler', args: ['serve', '--mcp'] } },
     }, null, 2) + '\n');
     fs.writeFileSync(unified, JSON.stringify({
-      mcpServers: { codegraph: { command: 'codegraph', args: ['serve', '--mcp'] } },
+      mcpServers: { codegraph: { command: 'agent-tooler', args: ['serve', '--mcp'] } },
     }, null, 2) + '\n');
     fs.writeFileSync(path.join(path.dirname(unified), '.migrated'), '');
 
@@ -845,7 +845,7 @@ describe('Installer targets — partial-state idempotency', () => {
     expect(result.files[0].action).toBe('updated');
     const body = fs.readFileSync(config, 'utf-8');
     expect(body).toContain('model:\n  default: qwen-3.7');
-    expect(body).toContain('mcp_servers:\n  other:\n    command: other\n  codegraph:\n    command: codegraph');
+    expect(body).toContain('mcp_servers:\n  other:\n    command: other\n  codegraph:\n    command: agent-tooler');
     // No toolset entry: a list naming no MCP server loads every enabled one.
     expect(body.endsWith(toolsets)).toBe(true);
     expect(body).not.toContain('mcp-codegraph');
@@ -937,7 +937,7 @@ describe('Installer targets — partial-state idempotency', () => {
     hermes.uninstall('global');
     const body = fs.readFileSync(config, 'utf-8');
     expect(body).not.toContain('mcp-codegraph');
-    expect(body).not.toContain('command: codegraph');
+    expect(body).not.toContain('command: agent-tooler');
     expect(body.startsWith(original)).toBe(true);
   });
 
@@ -1023,7 +1023,7 @@ describe('Installer targets — partial-state idempotency', () => {
     const first = codex.install('global', { autoAllow: false });
     expect(first.files.find((f) => f.path === tomlPath)?.action).toBe('updated');
     const afterInstall = fs.readFileSync(tomlPath, 'utf-8');
-    expect(afterInstall).toContain('command = "codegraph"');
+    expect(afterInstall).toContain('command = "agent-tooler"');
     expect(afterInstall).not.toContain('[[not-a-table]]');
     expect(afterInstall.endsWith(historyTables)).toBe(true);
 
@@ -1052,7 +1052,7 @@ describe('Installer targets — partial-state idempotency', () => {
     const claude = getTarget('claude')!;
     fs.writeFileSync(
       path.join(tmpCwd, '.mcp.json'),
-      JSON.stringify({ mcpServers: { codegraph: { type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'] } } }, null, 2),
+      JSON.stringify({ mcpServers: { codegraph: { type: 'stdio', command: 'agent-tooler', args: ['serve', '--mcp'] } } }, null, 2),
     );
     const result = claude.install('local', { autoAllow: false });
     const mcp = result.files.find((f) => f.path.replace(/\\/g, '/').endsWith('/.mcp.json'));
@@ -1068,8 +1068,8 @@ describe('Installer targets — partial-state idempotency', () => {
     const claudeMd = path.join(tmpCwd, '.claude', 'CLAUDE.md');
     expect(fs.existsSync(claudeMd)).toBe(true);
     const body = fs.readFileSync(claudeMd, 'utf-8');
-    expect(body).toContain('## CodeGraph');
-    expect(body).toContain('codegraph explore');
+    expect(body).toContain('## Agent Tooler');
+    expect(body).toContain('agent-tooler explore');
     expect(result.files.find((f) => f.path.endsWith('CLAUDE.md'))?.action).toBe('created');
   });
 
@@ -1085,7 +1085,7 @@ describe('Installer targets — partial-state idempotency', () => {
     expect(body).toContain('# My project rules');
     expect(body).toContain('Use tabs.');
     expect(body).not.toContain('Prefer `codegraph_search`');
-    expect(body).toContain('codegraph explore');
+    expect(body).toContain('agent-tooler explore');
     expect(result.files.find((f) => f.path.endsWith('CLAUDE.md'))?.action).toBe('updated');
   });
 
@@ -1102,7 +1102,7 @@ describe('Installer targets — partial-state idempotency', () => {
     const legacy = path.join(tmpCwd, '.claude.json');
     fs.writeFileSync(
       legacy,
-      JSON.stringify({ mcpServers: { codegraph: { type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'] } } }, null, 2),
+      JSON.stringify({ mcpServers: { codegraph: { type: 'stdio', command: 'agent-tooler', args: ['serve', '--mcp'] } } }, null, 2),
     );
 
     claude.install('local', { autoAllow: false });
@@ -1121,7 +1121,7 @@ describe('Installer targets — partial-state idempotency', () => {
       legacy,
       JSON.stringify({
         mcpServers: {
-          codegraph: { type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'] },
+          codegraph: { type: 'stdio', command: 'agent-tooler', args: ['serve', '--mcp'] },
           other: { command: 'x' },
         },
         somethingElse: true,
@@ -1144,11 +1144,11 @@ describe('Installer targets — partial-state idempotency', () => {
     // A user left with both the working .mcp.json and a stale .claude.json.
     fs.writeFileSync(
       path.join(tmpCwd, '.mcp.json'),
-      JSON.stringify({ mcpServers: { codegraph: { command: 'codegraph' } } }, null, 2),
+      JSON.stringify({ mcpServers: { codegraph: { command: 'agent-tooler' } } }, null, 2),
     );
     fs.writeFileSync(
       path.join(tmpCwd, '.claude.json'),
-      JSON.stringify({ mcpServers: { codegraph: { command: 'codegraph' }, other: { command: 'x' } } }, null, 2),
+      JSON.stringify({ mcpServers: { codegraph: { command: 'agent-tooler' }, other: { command: 'x' } } }, null, 2),
     );
 
     claude.uninstall('local');
@@ -1276,13 +1276,13 @@ describe('Installer targets — partial-state idempotency', () => {
 
   // ---- Front-load prompt hook (UserPromptSubmit) — #841 follow-up ----
   // Opt-in (default-yes in the installer) UserPromptSubmit hook that runs
-  // `codegraph prompt-hook`. Must write/remove surgically, be idempotent, and
+  // `agent-tooler prompt-hook`. Must write/remove surgically, be idempotent, and
   // round-trip an opt-out — without disturbing the user's own hooks.
-  // Platform-aware since #1466: Windows writes `codegraph.cmd prompt-hook`
+  // Platform-aware since #1466: Windows writes `agent-tooler.cmd prompt-hook`
   // (Git Bash applies no PATHEXT, so the bare form is exit 127 there), and
   // install self-heals the other platform's spelling in place.
-  const HOOK_CMD = process.platform === 'win32' ? 'codegraph.cmd prompt-hook' : 'codegraph prompt-hook';
-  const OTHER_PLATFORM_HOOK_CMD = process.platform === 'win32' ? 'codegraph prompt-hook' : 'codegraph.cmd prompt-hook';
+  const HOOK_CMD = process.platform === 'win32' ? 'agent-tooler.cmd prompt-hook' : 'agent-tooler prompt-hook';
+  const OTHER_PLATFORM_HOOK_CMD = process.platform === 'win32' ? 'agent-tooler prompt-hook' : 'agent-tooler.cmd prompt-hook';
   const promptCommands = (s: any): string[] =>
     (s.hooks?.UserPromptSubmit ?? []).flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
 
@@ -1343,7 +1343,7 @@ describe('Installer targets — partial-state idempotency', () => {
   });
 
   it('claude: writePromptHookEntry leaves an npx-form hook untouched (no duplicate, no rewrite)', () => {
-    const npxCmd = 'npx @colbymchenry/codegraph prompt-hook';
+    const npxCmd = 'npx @aluscent/agent-tooler prompt-hook';
     const file = seedSettings('global', {
       hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: npxCmd }] }] },
     });
@@ -1438,23 +1438,23 @@ describe('Installer targets — registry', () => {
 describe('Installer targets — TOML serializer (Codex backbone)', () => {
   it('builds a [mcp_servers.codegraph] block with command + args', () => {
     const block = buildTomlTable('mcp_servers.codegraph', {
-      command: 'codegraph',
+      command: 'agent-tooler',
       args: ['serve', '--mcp'],
     });
     expect(block).toContain('[mcp_servers.codegraph]');
-    expect(block).toContain('command = "codegraph"');
+    expect(block).toContain('command = "agent-tooler"');
     expect(block).toContain('args = ["serve", "--mcp"]');
   });
 
   it('upsert inserts into empty content', () => {
-    const block = buildTomlTable('mcp_servers.codegraph', { command: 'codegraph', args: ['serve'] });
+    const block = buildTomlTable('mcp_servers.codegraph', { command: 'agent-tooler', args: ['serve'] });
     const { content, action } = upsertTomlTable('', 'mcp_servers.codegraph', block);
     expect(action).toBe('inserted');
     expect(content.startsWith('[mcp_servers.codegraph]')).toBe(true);
   });
 
   it('upsert is idempotent — second call returns unchanged', () => {
-    const block = buildTomlTable('mcp_servers.codegraph', { command: 'codegraph', args: ['serve'] });
+    const block = buildTomlTable('mcp_servers.codegraph', { command: 'agent-tooler', args: ['serve'] });
     const first = upsertTomlTable('', 'mcp_servers.codegraph', block);
     const second = upsertTomlTable(first.content, 'mcp_servers.codegraph', block);
     expect(second.action).toBe('unchanged');
@@ -1475,7 +1475,7 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
       '',
     ].join('\n');
     const newBlock = buildTomlTable('mcp_servers.codegraph', {
-      command: 'codegraph',
+      command: 'agent-tooler',
       args: ['serve', '--mcp'],
     });
     const { content, action } = upsertTomlTable(existing, 'mcp_servers.codegraph', newBlock);
@@ -1484,7 +1484,7 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
     expect(content).toContain('foo = "bar"');
     expect(content).toContain('[zzz]');
     expect(content).toContain('baz = "qux"');
-    expect(content).toContain('command = "codegraph"');
+    expect(content).toContain('command = "agent-tooler"');
     expect(content).not.toContain('old-codegraph');
   });
 
@@ -1494,7 +1494,7 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
       'foo = "bar"',
       '',
       '[mcp_servers.codegraph]',
-      'command = "codegraph"',
+      'command = "agent-tooler"',
       'args = ["serve"]',
     ].join('\n');
     const { content, action } = removeTomlTable(existing, 'mcp_servers.codegraph');
@@ -1520,7 +1520,7 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
       'name = "b"',
       '',
     ].join('\n');
-    const block = buildTomlTable('mcp_servers.codegraph', { command: 'codegraph', args: ['serve'] });
+    const block = buildTomlTable('mcp_servers.codegraph', { command: 'agent-tooler', args: ['serve'] });
     const { content } = upsertTomlTable(existing, 'mcp_servers.codegraph', block);
     expect(content.match(/\[\[foo\]\]/g)?.length).toBe(2);
     expect(content).toContain('[mcp_servers.codegraph]');
@@ -1545,7 +1545,7 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
       historyTables,
     ].join('\n');
     const block = buildTomlTable('mcp_servers.codegraph', {
-      command: 'codegraph',
+      command: 'agent-tooler',
       args: ['serve', '--mcp'],
     });
 
@@ -1568,7 +1568,7 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
     ].join('\n');
     const existing = [
       '[mcp_servers.codegraph]',
-      'command = "codegraph"',
+      'command = "agent-tooler"',
       'args = ["serve", "--mcp"]',
       '',
       historyTables,
@@ -1593,7 +1593,7 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
       siblingTable,
     ].join('\n');
     const block = buildTomlTable('mcp_servers.codegraph', {
-      command: 'codegraph',
+      command: 'agent-tooler',
       args: ['serve', '--mcp'],
     });
 
@@ -1622,7 +1622,7 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
       historyTable,
     ].join('\n');
     const block = buildTomlTable('mcp_servers.codegraph', {
-      command: 'codegraph',
+      command: 'agent-tooler',
       args: ['serve', '--mcp'],
     });
 
@@ -1644,15 +1644,15 @@ describe('Installer targets — TOML serializer (Codex backbone)', () => {
 // ---------------------------------------------------------------------------
 describe('Installer — the Codex table is found however it is written (#2562)', () => {
   const HEADER = 'mcp_servers.codegraph';
-  const BLOCK = buildTomlTable(HEADER, { command: 'codegraph', args: ['serve', '--mcp'] });
-  const OLD_BODY = 'command = "codegraph"\nargs = ["serve"]';
+  const BLOCK = buildTomlTable(HEADER, { command: 'agent-tooler', args: ['serve', '--mcp'] });
+  const OLD_BODY = 'command = "agent-tooler"\nargs = ["serve"]';
   const BS = String.fromCharCode(92);
   const crlf = (s: string) => s.replace(/\n/g, '\r\n');
   const top = 'model = "o3"';
   const other = '[mcp_servers.other]\ncommand = "other-server"';
 
   it.each([
-    ['indented with spaces (the report)', '  [mcp_servers.codegraph]', '    command = "codegraph"\n    args = ["serve"]'],
+    ['indented with spaces (the report)', '  [mcp_servers.codegraph]', '    command = "agent-tooler"\n    args = ["serve"]'],
     ['indented with a tab', '\t[mcp_servers.codegraph]', OLD_BODY],
     ['spaces inside the brackets', '[ mcp_servers.codegraph ]', OLD_BODY],
     ['spaces around the dot', '[mcp_servers . codegraph]', OLD_BODY],
@@ -1685,7 +1685,7 @@ describe('Installer — the Codex table is found however it is written (#2562)',
   });
 
   it('a second table, as the old bug appended, is removed: the file parses again', () => {
-    const input = `${top}\n\n  [mcp_servers.codegraph]\n    command = "codegraph"\n    args = ["serve"]\n\n${other}\n\n${BLOCK}\n`;
+    const input = `${top}\n\n  [mcp_servers.codegraph]\n    command = "agent-tooler"\n    args = ["serve"]\n\n${other}\n\n${BLOCK}\n`;
     const up = upsertTomlTable(input, HEADER, BLOCK);
     expect(up.action).toBe('replaced');
     expect(up.content).toBe(`${top}\n\n${BLOCK}\n\n${other}\n`);
@@ -1735,10 +1735,10 @@ describe('Installer — the Codex table is found however it is written (#2562)',
   });
 
   it.each([
-    ['dotted keys at the top level', `mcp_servers.codegraph.command = "codegraph"\nmcp_servers.codegraph.args = ["serve", "--mcp"]\n${top}\n\n${other}\n`, 1, 'dotted keys', `${top}\n\n${other}\n`],
-    ['dotted keys under [mcp_servers]', `${top}\n\n[mcp_servers]\ncodegraph.command = "codegraph"\ncodegraph.args = [\n  "serve",\n  "--mcp",\n]\nother.command = "x"\n`, 4, 'dotted keys', `${top}\n\n[mcp_servers]\nother.command = "x"\n`],
-    ['an inline table under [mcp_servers]', `${top}\n\n[mcp_servers]\ncodegraph = { command = "codegraph", args = ["serve", "--mcp"] }\n`, 4, 'an inline table', `${top}\n\n[mcp_servers]\n`],
-    ['[[mcp_servers.codegraph]]', `${top}\n\n[[mcp_servers.codegraph]]\ncommand = "codegraph"\n`, 3, 'an array of tables', `${top}\n`],
+    ['dotted keys at the top level', `mcp_servers.codegraph.command = "agent-tooler"\nmcp_servers.codegraph.args = ["serve", "--mcp"]\n${top}\n\n${other}\n`, 1, 'dotted keys', `${top}\n\n${other}\n`],
+    ['dotted keys under [mcp_servers]', `${top}\n\n[mcp_servers]\ncodegraph.command = "agent-tooler"\ncodegraph.args = [\n  "serve",\n  "--mcp",\n]\nother.command = "x"\n`, 4, 'dotted keys', `${top}\n\n[mcp_servers]\nother.command = "x"\n`],
+    ['an inline table under [mcp_servers]', `${top}\n\n[mcp_servers]\ncodegraph = { command = "agent-tooler", args = ["serve", "--mcp"] }\n`, 4, 'an inline table', `${top}\n\n[mcp_servers]\n`],
+    ['[[mcp_servers.codegraph]]', `${top}\n\n[[mcp_servers.codegraph]]\ncommand = "agent-tooler"\n`, 3, 'an array of tables', `${top}\n`],
   ])('written with %s: install leaves it as is (no second table), uninstall removes it', (_form, input, line, form, removed) => {
     expect(upsertTomlTable(input, HEADER, BLOCK)).toEqual({
       content: input,
@@ -1765,7 +1765,7 @@ describe('Installer — the Codex table is found however it is written (#2562)',
   });
 
   it('codegraph inside an inline mcp_servers table is reported, never edited', () => {
-    const input = `${top}\nmcp_servers = { codegraph = { command = "codegraph", args = ["serve", "--mcp"] } }\n`;
+    const input = `${top}\nmcp_servers = { codegraph = { command = "agent-tooler", args = ["serve", "--mcp"] } }\n`;
     expect(upsertTomlTable(input, HEADER, BLOCK).action).toBe('conflict');
     expect(removeTomlTable(input, HEADER)).toEqual({
       content: input,
@@ -1802,11 +1802,11 @@ describe('Installer — Codex install, re-install, refresh and uninstall find th
     fs.mkdirSync(path.dirname(configToml()), { recursive: true });
     fs.writeFileSync(configToml(), text);
   }
-  const block = buildTomlTable('mcp_servers.codegraph', { command: 'codegraph', args: ['serve', '--mcp'] });
+  const block = buildTomlTable('mcp_servers.codegraph', { command: 'agent-tooler', args: ['serve', '--mcp'] });
 
   it('the reported indented table: detected, replaced once, unchanged after, refreshed in place, removed by uninstall', () => {
     const siblings = 'model = "o3"\n\n[mcp_servers]\n\n  [mcp_servers.other]\n    command = "other-server"\n';
-    writeConfig(`${siblings}\n  [mcp_servers.codegraph]\n    command = "codegraph"\n    args = ["serve", "--mcp"]\n`);
+    writeConfig(`${siblings}\n  [mcp_servers.codegraph]\n    command = "agent-tooler"\n    args = ["serve", "--mcp"]\n`);
     const codex = getTarget('codex')!;
     expect(codex.detect('global').alreadyConfigured).toBe(true);
 
@@ -1822,7 +1822,7 @@ describe('Installer — Codex install, re-install, refresh and uninstall find th
   });
 
   it('a CRLF config keeps CRLF through install and uninstall', () => {
-    writeConfig('model = "o3"\r\n\r\n[mcp_servers.codegraph]\r\ncommand = "codegraph"\r\nargs = ["serve"]\r\n');
+    writeConfig('model = "o3"\r\n\r\n[mcp_servers.codegraph]\r\ncommand = "agent-tooler"\r\nargs = ["serve"]\r\n');
     const codex = getTarget('codex')!;
     codex.install('global', { autoAllow: false });
     expect(fs.readFileSync(configToml(), 'utf-8')).toBe(`model = "o3"\r\n\r\n${block.replace(/\n/g, '\r\n')}\r\n`);
@@ -1831,7 +1831,7 @@ describe('Installer — Codex install, re-install, refresh and uninstall find th
   });
 
   it('an entry written with dotted keys is left as written, with a note; uninstall removes it', () => {
-    const input = 'model = "o3"\n\n[mcp_servers]\ncodegraph.command = "codegraph"\ncodegraph.args = ["serve", "--mcp"]\n';
+    const input = 'model = "o3"\n\n[mcp_servers]\ncodegraph.command = "agent-tooler"\ncodegraph.args = ["serve", "--mcp"]\n';
     writeConfig(input);
     const codex = getTarget('codex')!;
     expect(codex.detect('global').alreadyConfigured).toBe(true);
@@ -1840,7 +1840,7 @@ describe('Installer — Codex install, re-install, refresh and uninstall find th
     expect(result.files.find((f) => f.path === configToml())!.action).toBe('unchanged');
     expect(result.notes?.join('\n')).toMatch(/Left the mcp_servers\.codegraph entry in .*config\.toml as you wrote it \(dotted keys, line 4\)/);
     expect(fs.readFileSync(configToml(), 'utf-8')).toBe(input);
-    expect(fs.readFileSync(path.join(tmpHome, '.codex', 'AGENTS.md'), 'utf-8')).toContain('codegraph explore');
+    expect(fs.readFileSync(path.join(tmpHome, '.codex', 'AGENTS.md'), 'utf-8')).toContain('agent-tooler explore');
     expect(refreshTargets(ALL_TARGETS, 'global').find((r) => r.id === 'codex')!.status).toBe('unchanged');
 
     codex.uninstall('global');
@@ -1857,7 +1857,7 @@ describe('Installer — Codex install, re-install, refresh and uninstall find th
   });
 
   it('codegraph inside an inline mcp_servers table: uninstall says it can\'t remove it, and leaves the file alone', () => {
-    const input = 'model = "o3"\nmcp_servers = { codegraph = { command = "codegraph", args = ["serve", "--mcp"] } }\n';
+    const input = 'model = "o3"\nmcp_servers = { codegraph = { command = "agent-tooler", args = ["serve", "--mcp"] } }\n';
     writeConfig(input);
     const [report] = uninstallTargets([getTarget('codex')!], 'global');
     expect(report!.notes.join('\n')).toMatch(/sets mcp_servers\.codegraph inside mcp_servers \(an inline table, line 2\), which CodeGraph can't edit safely/);
@@ -1907,7 +1907,7 @@ describe('Installer — Hermes never writes platform_toolsets and keeps the user
   const read = () => fs.readFileSync(config(), 'utf-8');
   const codegraphKeys = (text: string) => text.split(/\r?\n/).filter((l) => /^\s*["']?codegraph["']?\s*:/.test(l)).length;
   const OTHERS = 'mcp_servers:\n  agentmail:\n    command: npx\n    args:\n    - -y\n    - agentmail-mcp\n';
-  const ENTRY = '  codegraph:\n    command: codegraph\n    args:\n      - serve\n      - --mcp\n    timeout: 120\n    connect_timeout: 60\n    enabled: true\n';
+  const ENTRY = '  codegraph:\n    command: agent-tooler\n    args:\n      - serve\n      - --mcp\n    timeout: 120\n    connect_timeout: 60\n    enabled: true\n';
 
   it('a fresh install writes the server and no platform_toolsets', () => {
     hermes.install('global', { autoAllow: false });
@@ -1959,7 +1959,7 @@ describe('Installer — Hermes never writes platform_toolsets and keeps the user
   it('an entry missing command or args gets only those, at its own indent', () => {
     writeConfig('mcp_servers:\n  codegraph:\n    enabled: true\n    timeout: 300\n');
     hermes.install('global', { autoAllow: false });
-    expect(read()).toBe('mcp_servers:\n  codegraph:\n    enabled: true\n    timeout: 300\n    command: codegraph\n    args: [serve, --mcp]\n');
+    expect(read()).toBe('mcp_servers:\n  codegraph:\n    enabled: true\n    timeout: 300\n    command: agent-tooler\n    args: [serve, --mcp]\n');
   });
 
   it('a 4-space-indented mcp_servers gets the new entry at 4 spaces', () => {
@@ -1967,7 +1967,7 @@ describe('Installer — Hermes never writes platform_toolsets and keeps the user
     hermes.install('global', { autoAllow: false });
     expect(read()).toBe([
       'mcp_servers:', '    agentmail:', '        command: npx',
-      '    codegraph:', '        command: codegraph', '        args:', '            - serve', '            - --mcp',
+      '    codegraph:', '        command: agent-tooler', '        args:', '            - serve', '            - --mcp',
       '        timeout: 120', '        connect_timeout: 60', '        enabled: true', '',
     ].join('\n'));
   });
@@ -1998,7 +1998,7 @@ describe('Installer — Hermes never writes platform_toolsets and keeps the user
   });
 
   it('codegraph inside a one-line mcp_servers mapping is left as written; uninstall says it can\'t remove it', () => {
-    const text = 'mcp_servers: {codegraph: {command: codegraph, args: [serve, --mcp]}}\n';
+    const text = 'mcp_servers: {codegraph: {command: agent-tooler, args: [serve, --mcp]}}\n';
     writeConfig(text);
     expect(hermes.detect('global').alreadyConfigured).toBe(true);
     const result = hermes.install('global', { autoAllow: false });
@@ -2480,7 +2480,7 @@ describe('Installer — OpenCode\'s instructions block names the tool as OpenCod
     expect(mcpLine).toContain('`codegraph_codegraph_explore` answers most code questions');
     expect(mcpLine).not.toMatch(BARE_EXPLORE);
     expect(line(OPENCODE_INSTRUCTIONS_BLOCK, '- **Shell**')).toBe(line(CODEGRAPH_INSTRUCTIONS_BLOCK, '- **Shell**'));
-    expect(line(OPENCODE_INSTRUCTIONS_BLOCK, '- **Shell**')).toContain('`codegraph explore "<symbol names or question>"`');
+    expect(line(OPENCODE_INSTRUCTIONS_BLOCK, '- **Shell**')).toContain('`agent-tooler explore "<symbol names or question>"`');
     expect(OPENCODE_INSTRUCTIONS_BLOCK).toContain(
       'lists this tool as `codegraph_codegraph_explore` where other agents list `codegraph_explore`; ' +
       'if the server is registered under another key, that key replaces the first `codegraph_`.',
@@ -3060,7 +3060,7 @@ describe('Installer targets — opencode native MCP shape (#1698)', () => {
     expect(cfg.mcp.codegraph).toBeUndefined();
     expect(cfg.mcp.servers.codegraph).toEqual({
       type: 'local',
-      command: ['codegraph', 'serve', '--mcp'],
+      command: ['agent-tooler', 'serve', '--mcp'],
       disabled: false,
       codemode: false,
     });
@@ -3084,7 +3084,7 @@ describe('Installer targets — opencode native MCP shape (#1698)', () => {
       '  // keep me',
       '  "$schema": "https://opencode.ai/config.json",',
       '  "mcp": {',
-      '    "codegraph": { "type": "local", "command": ["codegraph", "serve", "--mcp"], "enabled": true },',
+      '    "codegraph": { "type": "local", "command": ["agent-tooler", "serve", "--mcp"], "enabled": true },',
       '    "other": { "type": "local", "command": ["x"], "enabled": true }',
       '  }',
       '}',
@@ -3104,7 +3104,7 @@ describe('Installer targets — opencode native MCP shape (#1698)', () => {
     expect(cfg.mcp.other).toBeDefined();
     expect(cfg.mcp.servers.codegraph).toEqual({
       type: 'local',
-      command: ['codegraph', 'serve', '--mcp'],
+      command: ['agent-tooler', 'serve', '--mcp'],
       disabled: false,
       codemode: false,
     });
@@ -3122,7 +3122,7 @@ describe('Installer targets — opencode native MCP shape (#1698)', () => {
       '  // keep me',
       '  "$schema": "https://opencode.ai/config.json",',
       '  "mcp": {',
-      '    "codegraph": { "type": "local", "command": ["codegraph", "serve", "--mcp"], "enabled": true },',
+      '    "codegraph": { "type": "local", "command": ["agent-tooler", "serve", "--mcp"], "enabled": true },',
       '    "other": { "type": "local", "command": ["x"], "enabled": true }',
       '  }',
       '}',
@@ -3147,7 +3147,7 @@ describe('Installer targets — opencode native MCP shape (#1698)', () => {
         servers: {
           codegraph: {
             type: 'local',
-            command: ['codegraph', 'serve', '--mcp'],
+            command: ['agent-tooler', 'serve', '--mcp'],
             disabled: false,
             codemode: false,
           },
@@ -3250,7 +3250,7 @@ describe('Installer targets — opencode XDG config path (#535)', () => {
       '  // my servers',
       '  "$schema": "https://opencode.ai/config.json",',
       '  "mcp": {',
-      '    "codegraph": { "type": "local", "command": ["codegraph", "serve", "--mcp"], "enabled": true },',
+      '    "codegraph": { "type": "local", "command": ["agent-tooler", "serve", "--mcp"], "enabled": true },',
       '    "other": { "type": "local", "command": ["other"], "enabled": true }',
       '  }',
       '}',
@@ -3282,7 +3282,7 @@ describe('Installer targets — opencode XDG config path (#535)', () => {
     // the only entry that exists is the stale %APPDATA% one.
     fs.mkdirSync(legacyDir(), { recursive: true });
     fs.writeFileSync(path.join(legacyDir(), 'opencode.json'),
-      '{\n  "mcp": {\n    "codegraph": { "type": "local", "command": ["codegraph", "serve", "--mcp"], "enabled": true }\n  }\n}\n');
+      '{\n  "mcp": {\n    "codegraph": { "type": "local", "command": ["agent-tooler", "serve", "--mcp"], "enabled": true }\n  }\n}\n');
 
     const opencode = getTarget('opencode')!;
     const result = opencode.uninstall('global');
@@ -3294,7 +3294,7 @@ describe('Installer targets — opencode XDG config path (#535)', () => {
   it('install after install sweeps only once — second run reports no legacy changes', () => {
     fs.mkdirSync(legacyDir(), { recursive: true });
     fs.writeFileSync(path.join(legacyDir(), 'opencode.json'),
-      '{\n  "mcp": {\n    "codegraph": { "type": "local", "command": ["codegraph", "serve", "--mcp"], "enabled": true }\n  }\n}\n');
+      '{\n  "mcp": {\n    "codegraph": { "type": "local", "command": ["agent-tooler", "serve", "--mcp"], "enabled": true }\n  }\n}\n');
 
     const opencode = getTarget('opencode')!;
     const first = opencode.install('global', { autoAllow: true });
@@ -3349,7 +3349,7 @@ describe('Installer targets — Copilot family', () => {
   // printConfig embeds the paste-able snippet after a `# Add to <path>`
   // header — extract and parse just the JSON body.
   function snippetJson(out: string): any {
-    const start = out.indexOf('{');
+    const start = out.search(/^\s*\{/m);
     expect(start).toBeGreaterThanOrEqual(0);
     return JSON.parse(out.slice(start));
   }
@@ -3365,7 +3365,7 @@ describe('Installer targets — Copilot family', () => {
     expect(result.files[0].action).toBe('created');
     const cfg = JSON.parse(fs.readFileSync(file, 'utf-8'));
     expect(cfg.servers.codegraph.type).toBe('stdio');
-    expect(cfg.servers.codegraph.command).toBe('codegraph');
+    expect(cfg.servers.codegraph.command).toBe('agent-tooler');
     // Cursor-mirror: local installs pin the project with an absolute path.
     expect(cfg.servers.codegraph.args).toEqual(['serve', '--mcp', '--path', process.cwd()]);
     // No mcpServers wrapper — VS Code's mcp.json uses `servers`.
@@ -3542,7 +3542,7 @@ describe('Installer targets — Copilot family', () => {
     const cfg = JSON.parse(fs.readFileSync(file, 'utf-8'));
     expect(cfg.mcpServers.codegraph).toEqual({
       type: 'stdio',
-      command: 'codegraph',
+      command: 'agent-tooler',
       args: ['serve', '--mcp'],
       tools: ['*'],
       // Exempt from Copilot CLI's tool search, the same way `alwaysLoad` exempts it in Claude Code (#1696).
@@ -3556,7 +3556,7 @@ describe('Installer targets — Copilot family', () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
       file,
-      JSON.stringify({ mcpServers: { codegraph: { type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'], tools: ['*'] } } }, null, 2),
+      JSON.stringify({ mcpServers: { codegraph: { type: 'stdio', command: 'agent-tooler', args: ['serve', '--mcp'], tools: ['*'] } } }, null, 2),
     );
     const result = t.install('global', { autoAllow: true });
     expect(result.files[0].action).toBe('updated');
@@ -3706,7 +3706,7 @@ describe('Installer targets — Copilot family', () => {
     expect(result.files[0].action).toBe('created');
     const cfg = JSON.parse(fs.readFileSync(file, 'utf-8'));
     // Plain entry — no --path injection for this user-global config.
-    expect(cfg.servers.codegraph).toEqual({ type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'] });
+    expect(cfg.servers.codegraph).toEqual({ type: 'stdio', command: 'agent-tooler', args: ['serve', '--mcp'] });
     expect(cfg.mcpServers).toBeUndefined();
   });
 
@@ -3891,7 +3891,7 @@ describe('Installer targets — Claude CLAUDE_CONFIG_DIR override (#1627)', () =
     expect(mcp.mcpServers.codegraph.alwaysLoad).toBe(true);
     const settings = JSON.parse(fs.readFileSync(paths[1], 'utf-8'));
     expect(settings.permissions.allow).toContain('mcp__codegraph__*');
-    expect(fs.readFileSync(paths[2], 'utf-8')).toContain('codegraph explore');
+    expect(fs.readFileSync(paths[2], 'utf-8')).toContain('agent-tooler explore');
     expect(claude.describePaths('global')).toEqual(paths);
     expect(claude.printConfig('global')).toContain(`# Add to ${paths[0]}`);
 
@@ -4075,7 +4075,7 @@ interface JsonTargetCase {
   localInstructions: string[] | null;
 }
 
-const STDIO_ENTRY = { command: 'codegraph', args: ['serve', '--mcp'] };
+const STDIO_ENTRY = { command: 'agent-tooler', args: ['serve', '--mcp'] };
 
 const JSON_TARGETS: JsonTargetCase[] = [
   { id: 'bob', global: ['.bob', 'settings', 'mcp.json'], local: ['.bob', 'mcp.json'], entry: STDIO_ENTRY, globalInstructions: null, localInstructions: null },
@@ -4494,7 +4494,7 @@ describe('Installer targets — Grok Build', () => {
     fs.mkdirSync(path.dirname(tomlPath()), { recursive: true });
     fs.writeFileSync(tomlPath(), content);
   };
-  const TABLE = '[mcp_servers.codegraph]\ncommand = "codegraph"\nargs = ["serve", "--mcp"]\n';
+  const TABLE = '[mcp_servers.codegraph]\ncommand = "agent-tooler"\nargs = ["serve", "--mcp"]\n';
 
   it('a global install writes the table and the rules file', () => {
     const grok = getTarget('grok')!;
@@ -4558,7 +4558,7 @@ describe('Installer targets — Grok Build', () => {
   });
 
   it('a table written with an indent or quoted keys is found, and never defined twice', () => {
-    const content = '  [ "mcp_servers" . codegraph ]\n  command = "codegraph"\n  args = ["serve", "--mcp"]\n';
+    const content = '  [ "mcp_servers" . codegraph ]\n  command = "agent-tooler"\n  args = ["serve", "--mcp"]\n';
     seed(content);
     const grok = getTarget('grok')!;
 
@@ -4570,8 +4570,8 @@ describe('Installer targets — Grok Build', () => {
 
   it('dotted keys or an inline table are left as written, with a note', () => {
     for (const content of [
-      'mcp_servers.codegraph.command = "codegraph"\n',
-      '[mcp_servers]\ncodegraph = { command = "codegraph", args = ["serve", "--mcp"] }\n',
+      'mcp_servers.codegraph.command = "agent-tooler"\n',
+      '[mcp_servers]\ncodegraph = { command = "agent-tooler", args = ["serve", "--mcp"] }\n',
     ]) {
       seed(content);
       const grok = getTarget('grok')!;
@@ -4593,7 +4593,7 @@ describe('Installer targets — Grok Build', () => {
   });
 
   it('uninstall reports an entry inside an inline mcp_servers instead of touching it', () => {
-    const content = 'mcp_servers = { codegraph = { command = "codegraph" } }\n';
+    const content = 'mcp_servers = { codegraph = { command = "agent-tooler" } }\n';
     seed(content);
     const grok = getTarget('grok')!;
 
@@ -4634,7 +4634,7 @@ describe('Installer targets — DeepSeek Harness', () => {
     '      config:',
     '        serverName: codegraph',
     '        transport: stdio',
-    '        command: codegraph',
+    '        command: agent-tooler',
     '        args:',
     '          - serve',
     '          - --mcp',
@@ -4735,7 +4735,7 @@ describe('Installer targets — DeepSeek Harness', () => {
       '      config:',
       '        serverName: codegraph',
       '        transport: stdio',
-      '        command: codegraph',
+      '        command: agent-tooler',
       '        args: [serve, --mcp]',
       '',
     ].join('\n');
@@ -4749,7 +4749,7 @@ describe('Installer targets — DeepSeek Harness', () => {
   });
 
   it('a row written on one line is a row like any other', () => {
-    const flow = "    - { id: mcp-codegraph, name: '@deepseek-ai/dsh-mcp-client', config: { serverName: codegraph, transport: stdio, command: codegraph, args: [serve, --mcp] } }\n";
+    const flow = "    - { id: mcp-codegraph, name: '@deepseek-ai/dsh-mcp-client', config: { serverName: codegraph, transport: stdio, command: agent-tooler, args: [serve, --mcp] } }\n";
     seed(`- insert:\n${USER_ROW}${flow}`);
 
     expect(dsh().detect('global').alreadyConfigured).toBe(true);
@@ -4888,7 +4888,7 @@ describe('Antigravity macOS command persistence (#1443)', () => {
     fs.mkdirSync(bin, { recursive: true });
     const shim = path.join(tmpHome, 'npm-shim.js');
     fs.writeFileSync(shim, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-    fs.symlinkSync(shim, path.join(bin, 'codegraph'));
+    fs.symlinkSync(shim, path.join(bin, 'agent-tooler'));
     return bin;
   }
 
@@ -4908,8 +4908,8 @@ describe('Antigravity macOS command persistence (#1443)', () => {
     const command = installCommand();
     fs.unlinkSync(shell);
     expect(fs.existsSync(command)).toBe(true);
-    expect(command).toBe(path.join(bin, 'codegraph'));
-    expect(path.basename(command)).toBe('codegraph');
+    expect(command).toBe(path.join(bin, 'agent-tooler'));
+    expect(path.basename(command)).toBe('agent-tooler');
     vi.stubEnv('PATH', bin);
     expect(getTarget('antigravity')!.install('global', { autoAllow: true }).files[0].action).toBe('unchanged');
     expect(getTarget('antigravity')!.printConfig('global')).toContain(JSON.stringify(command));
@@ -4918,7 +4918,7 @@ describe('Antigravity macOS command persistence (#1443)', () => {
   it.runIf(process.platform === 'darwin')('preserves a stable command path without resolving the npm shim filename', () => {
     const bin = makeCommand();
     vi.stubEnv('PATH', bin);
-    expect(installCommand()).toBe(path.join(bin, 'codegraph'));
+    expect(installCommand()).toBe(path.join(bin, 'agent-tooler'));
   });
 
   it.runIf(process.platform === 'darwin')('keeps the discovered path if directory canonicalization fails', () => {
@@ -4929,7 +4929,7 @@ describe('Antigravity macOS command persistence (#1443)', () => {
       if (args[0] === bin) throw new Error('directory unavailable');
       return realpath(...args);
     });
-    expect(installCommand()).toBe(path.join(bin, 'codegraph'));
+    expect(installCommand()).toBe(path.join(bin, 'agent-tooler'));
   });
 
   it.runIf(process.platform === 'darwin')('falls back to the bare command when lookup fails', () => {
@@ -4974,10 +4974,10 @@ describe('Installer targets — Codex prompt hook (#3335)', () => {
   // The entry as Codex 0.157 lists it back from a hooks.json holding it.
   const ENTRY = {
     type: 'command',
-    command: 'codegraph prompt-hook',
-    commandWindows: 'codegraph.cmd prompt-hook',
+    command: 'agent-tooler prompt-hook',
+    commandWindows: 'agent-tooler.cmd prompt-hook',
     timeout: 60,
-    statusMessage: 'Checking CodeGraph',
+    statusMessage: 'Checking Agent Tooler',
     additionalContextLimit: 10000,
   };
 
@@ -4993,8 +4993,8 @@ describe('Installer targets — Codex prompt hook (#3335)', () => {
   it('the same entry serves every system: one command for Windows, one for the rest', () => {
     codex().install('global', { autoAllow: false, promptHook: true });
     const [handler] = promptHandlers(read(globalHooks()));
-    expect(handler.command).toBe('codegraph prompt-hook');
-    expect(handler.commandWindows).toBe('codegraph.cmd prompt-hook');
+    expect(handler.command).toBe('agent-tooler prompt-hook');
+    expect(handler.commandWindows).toBe('agent-tooler.cmd prompt-hook');
   });
 
   it('install without promptHook writes no hooks.json', () => {
@@ -5039,10 +5039,10 @@ describe('Installer targets — Codex prompt hook (#3335)', () => {
     // Codex trusts a hook by a hash of the whole entry, so one the user has
     // reviewed is switched off by any change to it.
     for (const theirs of [
-      { type: 'command', command: 'codegraph prompt-hook' },
-      { type: 'command', command: 'codegraph prompt-hook', commandWindows: 'codegraph.cmd prompt-hook', timeout: 5 },
-      { type: 'command', command: 'npx @colbymchenry/codegraph prompt-hook', statusMessage: 'mine' },
-      { type: 'command', command: 'true', commandWindows: 'codegraph.cmd prompt-hook' },
+      { type: 'command', command: 'agent-tooler prompt-hook' },
+      { type: 'command', command: 'agent-tooler prompt-hook', commandWindows: 'agent-tooler.cmd prompt-hook', timeout: 5 },
+      { type: 'command', command: 'npx @aluscent/agent-tooler prompt-hook', statusMessage: 'mine' },
+      { type: 'command', command: 'true', commandWindows: 'agent-tooler.cmd prompt-hook' },
     ]) {
       const before = seed(globalHooks(), { hooks: { UserPromptSubmit: [{ hooks: [theirs] }] } });
       expect(writeCodexPromptHook('global')).toEqual({ file: { path: globalHooks(), action: 'unchanged' } });
@@ -5065,7 +5065,7 @@ describe('Installer targets — Codex prompt hook (#3335)', () => {
         Stop: [{ hooks: [{ type: 'command', command: 'notify-done' }] }],
         UserPromptSubmit: [
           { hooks: [{ type: 'command', command: 'my-own-hook' }, ENTRY] },
-          { hooks: [{ type: 'command', command: 'codegraph.cmd prompt-hook' }] },
+          { hooks: [{ type: 'command', command: 'agent-tooler.cmd prompt-hook' }] },
         ],
       },
     });
@@ -5153,7 +5153,7 @@ describe('Installer targets — Codex prompt hook (#3335)', () => {
   it('says nothing when the hook is already declared in config.toml', () => {
     seed(
       path.join(tmpHome, '.codex', 'config.toml'),
-      '[[hooks.UserPromptSubmit]]\n\n[[hooks.UserPromptSubmit.hooks]]\ntype = "command"\ncommand = "codegraph prompt-hook"\n',
+      '[[hooks.UserPromptSubmit]]\n\n[[hooks.UserPromptSubmit.hooks]]\ntype = "command"\ncommand = "agent-tooler prompt-hook"\n',
     );
     const result = codex().install('global', { autoAllow: false, promptHook: true });
     expect(fs.existsSync(globalHooks())).toBe(false);

@@ -124,9 +124,9 @@ function installDirCandidates(p: RemoveBinaryProbes): string[] {
   // Platform defaults — probed even when the RUNNING binary is npm/source,
   // because the whole point is clearing installs the user forgot about.
   if (p.platform === 'win32') {
-    if (p.env.LOCALAPPDATA) dirs.push(P.join(p.env.LOCALAPPDATA, 'codegraph'));
+    if (p.env.LOCALAPPDATA) dirs.push(P.join(p.env.LOCALAPPDATA, 'agent-tooler'));
   } else {
-    dirs.push(stateDir(p));
+    dirs.push(P.join(p.homedir, '.agent-tooler'));
   }
   return [...new Set(dirs.map((d) => P.resolve(d)))];
 }
@@ -154,6 +154,10 @@ export function planBinaryRemoval(p: RemoveBinaryProbes): BinaryRemovalPlan {
   // --- Bundle install(s) ----------------------------------------------------
   const installDirs: string[] = [];
   for (const dir of installDirCandidates(p)) {
+    const launcher = p.platform === 'win32' ? 'agent-tooler.cmd' : 'agent-tooler';
+    const runningFromDir = method.kind === 'bundle' && method.installDir !== null
+      && P.resolve(method.installDir) === dir && p.exists(P.join(method.bundleRoot, 'bin', launcher));
+    if (!runningFromDir && !p.exists(P.join(dir, 'current', 'bin', launcher))) continue;
     // A dir counts as a bundle install only when it carries install artifacts.
     const artifacts = ['versions', 'current']
       .map((a) => P.join(dir, a))
@@ -174,15 +178,14 @@ export function planBinaryRemoval(p: RemoveBinaryProbes): BinaryRemovalPlan {
   const binDir = p.env.CODEGRAPH_BIN_DIR
     ?? (p.platform === 'win32' ? null : P.join(p.homedir, '.local', 'bin'));
   if (binDir) {
-    const shim = P.join(binDir, 'codegraph');
+    const shim = P.join(binDir, 'agent-tooler');
     const target = p.readlink(shim);
     // Only when the link demonstrably points into a bundle install dir —
     // resolved against the link's own directory, since install.sh links an
     // absolute target but a hand-made relative link must still verify.
     if (target !== null) {
       const resolved = P.resolve(binDir, target);
-      const ours = installDirs.some((d) => resolved.startsWith(P.resolve(d) + P.sep))
-        || resolved.includes(`${P.sep}.codegraph${P.sep}`);
+      const ours = installDirs.some((d) => resolved.startsWith(P.resolve(d) + P.sep));
       if (ours) {
         plan.paths.push(shim);
         plan.summary.push(`launcher link at ${shim}`);

@@ -47,6 +47,7 @@ function bundlePresent(): Set<string> {
     `${STATE}/versions`,
     `${root}/node`,
     `${root}/bin/codegraph`,
+    `${root}/bin/agent-tooler`,
   ]);
 }
 
@@ -54,12 +55,12 @@ describe('planBinaryRemoval', () => {
   it('unix bundle at ~/.codegraph: removes artifacts only, never the state dir itself', () => {
     const links = new Map([
       [`${STATE}/current`, `${STATE}/versions/v1.4.0`],
-      [`${HOME}/.local/bin/codegraph`, `${STATE}/versions/v1.4.0/bin/codegraph`],
+      [`${HOME}/.local/bin/agent-tooler`, `${STATE}/versions/v1.4.0/bin/codegraph`],
     ]);
     const plan = planBinaryRemoval(probes({ present: bundlePresent(), links }));
     expect(plan.paths).toContain(`${STATE}/versions`);
     expect(plan.paths).toContain(`${STATE}/current`);
-    expect(plan.paths).toContain(`${HOME}/.local/bin/codegraph`);
+    expect(plan.paths).toContain(`${HOME}/.local/bin/agent-tooler`);
     // The state dir (telemetry choice, daemon records) must survive.
     expect(plan.paths).not.toContain(STATE);
     expect(plan.npmGlobal).toBe(false);
@@ -68,7 +69,7 @@ describe('planBinaryRemoval', () => {
 
   it('a custom CODEGRAPH_INSTALL_DIR is removed wholesale (it is not the state dir)', () => {
     const dir = '/opt/cg';
-    const present = new Set([dir, `${dir}/versions`, `${dir}/versions/v1.4.0/node`, `${dir}/versions/v1.4.0/bin/codegraph`]);
+    const present = new Set([dir, `${dir}/versions`, `${dir}/versions/v1.4.0/node`, `${dir}/versions/v1.4.0/bin/codegraph`, `${dir}/versions/v1.4.0/bin/agent-tooler`]);
     const plan = planBinaryRemoval(probes({
       filename: `${dir}/versions/v1.4.0/lib/dist/bin/codegraph.js`,
       env: { CODEGRAPH_INSTALL_DIR: dir },
@@ -112,26 +113,40 @@ describe('planBinaryRemoval', () => {
     expect(plan.paths).toHaveLength(0);
   });
 
+  it('leaves a separate upstream CodeGraph bundle and launcher untouched', () => {
+    const upstream = `${HOME}/.codegraph`;
+    const present = new Set([`${upstream}/versions`, `${upstream}/current/bin/codegraph`]);
+    const links = new Map([
+      [`${HOME}/.local/bin/codegraph`, `${upstream}/current/bin/codegraph`],
+    ]);
+    const plan = planBinaryRemoval(probes({
+      filename: `${HOME}/dev/agent-tooler/dist/bin/codegraph.js`,
+      present,
+      links,
+    }));
+    expect(plan.paths).toEqual([]);
+  });
+
   it('a bin-dir shim pointing somewhere ELSE is left alone', () => {
     const links = new Map([
       [`${STATE}/current`, `${STATE}/versions/v1.4.0`],
-      [`${HOME}/.local/bin/codegraph`, '/usr/local/other-tool/bin/codegraph'],
+      [`${HOME}/.local/bin/agent-tooler`, '/usr/local/other-tool/bin/codegraph'],
     ]);
     const plan = planBinaryRemoval(probes({ present: bundlePresent(), links }));
-    expect(plan.paths).not.toContain(`${HOME}/.local/bin/codegraph`);
+    expect(plan.paths).not.toContain(`${HOME}/.local/bin/agent-tooler`);
   });
 
   it('CODEGRAPH_BIN_DIR override is honored for the shim', () => {
     const links = new Map([
       [`${STATE}/current`, `${STATE}/versions/v1.4.0`],
-      ['/opt/bin/codegraph', `${STATE}/versions/v1.4.0/bin/codegraph`],
+      ['/opt/bin/agent-tooler', `${STATE}/versions/v1.4.0/bin/codegraph`],
     ]);
     const plan = planBinaryRemoval(probes({
       env: { CODEGRAPH_BIN_DIR: '/opt/bin' },
       present: bundlePresent(),
       links,
     }));
-    expect(plan.paths).toContain('/opt/bin/codegraph');
+    expect(plan.paths).toContain('/opt/bin/agent-tooler');
   });
 
   it('nothing installed → empty plan', () => {

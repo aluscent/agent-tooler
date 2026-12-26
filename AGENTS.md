@@ -6,15 +6,15 @@ Canonical project guidance for coding agents working in this repository (Codex/A
 
 ## Project Overview
 
-CodeGraph is a local-first code intelligence library + CLI + MCP server. It parses any supported codebase with tree-sitter, stores symbols/edges/files in SQLite (FTS5), and exposes a knowledge graph to AI agents (Claude Code, Cursor, Codex CLI, opencode) over MCP. Per-project data lives in `.codegraph/`. Extraction is deterministic — derived from AST, not LLM-summarized.
+Agent Tooler is a local-first code intelligence library, CLI, and MCP server forked from CodeGraph. It parses supported codebases with tree-sitter and stores symbols, edges, and files in SQLite (FTS5). Existing per-project data lives in `.codegraph/`.
 
-Distributed as `@colbymchenry/codegraph` on npm; same binary serves as installer, indexer, and MCP server.
+The package name is `@aluscent/agent-tooler` and the CLI is `agent-tooler`. Existing MCP identifiers such as `codegraph_explore`, the `CODEGRAPH_*` configuration variables, and the `CodeGraph` API export remain supported.
 
 ## Build, Test, Run
 
 ```bash
 npm run build           # tsc + copy schema.sql and *.wasm + build the viewer into dist/; chmods dist/bin/codegraph.js
-npm run build:lib       # the viewer's components as @colbymchenry/codegraph-ui (ui/dist) — NOT part of `build`
+npm run build:lib       # the viewer's components as @aluscent/agent-tooler-ui (ui/dist) — NOT part of `build`
 npm run dev             # tsc --watch
 npm run clean           # rm -rf dist
 

@@ -1,17 +1,17 @@
 ---
 title: MCP Server
-description: The tools CodeGraph exposes to AI agents over MCP.
+description: The tools Agent Tooler exposes to AI agents over MCP.
 ---
 
-CodeGraph runs as a [Model Context Protocol](https://modelcontextprotocol.io/) server. Agents configured by the installer launch it automatically — you don't start it by hand:
+Agent Tooler runs as a [Model Context Protocol](https://modelcontextprotocol.io/) server. Agents configured by the installer launch it automatically — you don't start it by hand:
 
 ```bash
-codegraph serve --mcp
+agent-tooler serve --mcp
 ```
 
 The server introduces itself with a display name, CodeGraph, and its logo, so an agent or editor that shows them, like the Codex app, lists it by name and logo.
 
-When a `.codegraph/` index exists, the agent gets the tool below. It's listed in a workspace with **no** index of its own too: a call can name any indexed project — a service inside a monorepo, say — with its `projectPath` argument, and for a project that isn't indexed, CodeGraph tells the agent to carry on with its built-in tools. Indexing stays your decision.
+When a `.codegraph/` index exists, the agent gets the tool below. It's listed in a workspace with **no** index of its own too: a call can name any indexed project — a service inside a monorepo, say — with its `projectPath` argument, and for a project that isn't indexed, Agent Tooler tells the agent to carry on with its built-in tools. Indexing stays your decision.
 
 ## One tool by default: `codegraph_explore`
 
@@ -19,7 +19,7 @@ By default the server exposes a **single tool**, `codegraph_explore`. It's Read-
 
 A query that names a single symbol, like "who calls `toValidURL`?" or "what is `MAX_RETRIES`?", gets an answer about that symbol alone: its source, then every line that uses it, each with the function it sits in and the line's text, and the tests that use it listed apart. The answer is as long as the symbol's use rather than filled out with files that only share words with the name, so a small question stays small and leaves nothing to search for afterwards.
 
-When the query names something the index has never seen — a name written the way code is, like `ChangelogParser` or `build_report` — the answer lists those names at the top, ahead of the code, and points to `codegraph status` and to how a folder CodeGraph skips by default [can be included](/codegraph/getting-started/configuration/#excluding-or-including-more). Code named in Chinese, Japanese or Korean is found too, and the call paths follow it.
+When the query names something the index has never seen — a name written the way code is, like `ChangelogParser` or `build_report` — the answer lists those names at the top, ahead of the code, and points to `agent-tooler status` and to how a folder Agent Tooler skips by default [can be included](/agent-tooler/getting-started/configuration/#excluding-or-including-more). Code named in Chinese, Japanese or Korean is found too, and the call paths follow it.
 
 Exposing a single strong tool is deliberate. Measured agent behavior showed that one well-aimed tool steers agents to a direct answer better than a menu of narrower ones — fewer mis-picks — and agents reach for it both when answering questions and while editing code.
 
@@ -35,7 +35,7 @@ Seven more tools exist and stay fully functional, but are **unlisted by default*
 | `codegraph_callees` | Find what a function calls |
 | `codegraph_impact` | Analyze what code is affected by changing a symbol |
 | `codegraph_files` | Get the indexed file structure (faster than filesystem scanning). `format: "package"` groups files by the nearest `package.json` or `composer.json` that names a package, so a monorepo splits into its workspaces. |
-| `codegraph_status` | Check index health and statistics, including the CodeGraph version that built the index and the version running |
+| `codegraph_status` | Check index health and statistics, including the Agent Tooler version that built the index and the version running |
 
 The tools that take a symbol name accept a qualified one, like `Format.Price`, or one written with its package, like `gin.Context.Next`, and answer for the symbol spelled that way only — `Format.Price` doesn't bring in `LegacyFormat.Price`.
 
@@ -45,11 +45,11 @@ Re-enable any of them with the `CODEGRAPH_MCP_TOOLS` environment variable — a 
 CODEGRAPH_MCP_TOOLS=explore,node,search,callers
 ```
 
-Each also has a CLI equivalent (`codegraph node` / `query` / `callers` / `callees` / `impact` / `files` / `status`) for scripts and non-MCP harnesses.
+Each also has a CLI equivalent (`agent-tooler node` / `query` / `callers` / `callees` / `impact` / `files` / `status`) for scripts and non-MCP harnesses.
 
-## When the index is older than CodeGraph
+## When the index is older than Agent Tooler
 
-After you upgrade CodeGraph, an index built by an older engine misses what the new one adds. The first answer your agent gets for such a project, once per session, opens with a warning naming the version that built the index and the version running, and saying you can rebuild it with `codegraph index`. `codegraph_status` shows both versions every time, and whether a re-index is recommended. See [Indexing a Project](/codegraph/guides/indexing/#after-an-upgrade).
+After you upgrade CodeGraph, an index built by an older engine misses what the new one adds. The first answer your agent gets for such a project, once per session, opens with a warning naming the version that built the index and the version running, and saying you can rebuild it with `agent-tooler index`. `codegraph_status` shows both versions every time, and whether a re-index is recommended. See [Indexing a Project](/agent-tooler/guides/indexing/#after-an-upgrade).
 
 ## Server options
 
@@ -64,6 +64,6 @@ The server never uses a sensitive folder, such as `~/.ssh`, `/etc` or `C:\Window
 
 ## How agents should use it
 
-CodeGraph *is* the pre-built search index. For "how does X work?", architecture, a flow ("how does X reach Y"), or where-is-X questions — and while editing code — an agent should answer with `codegraph_explore` and stop, typically with **zero file reads**, rather than re-deriving the answer with `grep` + `Read`. A direct CodeGraph answer is one to a few calls; a grep/read exploration is dozens.
+Agent Tooler *is* the pre-built search index. For "how does X work?", architecture, a flow ("how does X reach Y"), or where-is-X questions — and while editing code — an agent should answer with `codegraph_explore` and stop, typically with **zero file reads**, rather than re-deriving the answer with `grep` + `Read`. A direct Agent Tooler answer is one to a few calls; a grep/read exploration is dozens.
 
-The MCP server delivers this guidance to the main agent automatically, in the MCP `initialize` response. Because subagents and non-MCP harnesses never see that response, the installer also writes a short marker-fenced section into each agent's instructions file pointing at the `codegraph explore` CLI equivalent.
+The MCP server delivers this guidance to the main agent automatically, in the MCP `initialize` response. Because subagents and non-MCP harnesses never see that response, the installer also writes a short marker-fenced section into each agent's instructions file pointing at the `agent-tooler explore` CLI equivalent.

@@ -4,7 +4,7 @@
 // npm thin-installer launcher for CodeGraph.
 //
 // The heavy artifact (a vendored Node runtime + the app) ships as a per-platform
-// optionalDependency: @colbymchenry/codegraph-<platform>-<arch>. npm installs
+// optionalDependency: @aluscent/agent-tooler-<platform>-<arch>. npm installs
 // only the one matching the host, via each package's `os`/`cpu` fields (the
 // esbuild pattern). This shim — run by the user's OWN Node — locates that bundle
 // and execs its launcher, so the real work always runs on the bundled Node 24
@@ -19,7 +19,7 @@
 // the matching bundle straight from GitHub Releases — the very archive
 // install.sh uses — into a cache dir, then runs that. Knobs:
 //   CODEGRAPH_NO_DOWNLOAD=1     disable the network fallback (print guidance)
-//   CODEGRAPH_INSTALL_DIR=DIR   cache location (default: ~/.codegraph)
+//   CODEGRAPH_INSTALL_DIR=DIR   cache location (default: ~/.agent-tooler)
 //   CODEGRAPH_DOWNLOAD_BASE=URL release-download base (for mirrors/air-gapped)
 //
 // Wired up at release time as the main package's `bin`:
@@ -32,12 +32,12 @@ var os = require('os');
 var path = require('path');
 
 var target = process.platform + '-' + process.arch; // e.g. darwin-arm64, linux-x64
-var pkg = '@colbymchenry/codegraph-' + target;
+var pkg = '@aluscent/agent-tooler-' + target;
 var isWindows = process.platform === 'win32';
-var REPO = 'colbymchenry/codegraph';
+var REPO = 'aluscent/agent-tooler';
 
 main().catch(function (e) {
-  process.stderr.write('codegraph: ' + (e && e.message ? e.message : String(e)) + '\n');
+  process.stderr.write('agent-tooler: ' + (e && e.message ? e.message : String(e)) + '\n');
   process.exit(1);
 });
 
@@ -54,7 +54,7 @@ async function main() {
   if (!env.CODEGRAPH_HOST_PPID) env.CODEGRAPH_HOST_PPID = String(process.ppid);
   var res = childProcess.spawnSync(resolved.command, resolved.args, { stdio: 'inherit', windowsHide: true, env: env });
   if (res.error) {
-    process.stderr.write('codegraph: ' + res.error.message + '\n');
+    process.stderr.write('agent-tooler: ' + res.error.message + '\n');
     process.exit(1);
   }
   if (res.signal) {
@@ -64,8 +64,8 @@ async function main() {
     // failure; a bare exit 1 said neither (issue #3277). The CLI's own
     // relaunch (src/extraction/wasm-runtime-flags.ts) does the same.
     process.stderr.write(res.signal === 'SIGKILL'
-      ? 'codegraph: the process was killed by SIGKILL; the system may have run out of memory.\n'
-      : 'codegraph: the process was stopped by ' + res.signal + '.\n');
+      ? 'agent-tooler: the process was killed by SIGKILL; the system may have run out of memory.\n'
+      : 'agent-tooler: the process was stopped by ' + res.signal + '.\n');
     var signo = os.constants.signals[res.signal];
     process.exit(typeof signo === 'number' ? 128 + signo : 1);
   }
@@ -123,7 +123,7 @@ function liftoff(entry) {
 // {command, args}; exits the process with guidance if it can't.
 async function selfHealBundle() {
   var version = readVersion();
-  var bundlesDir = path.join(process.env.CODEGRAPH_INSTALL_DIR || path.join(os.homedir(), '.codegraph'), 'bundles');
+  var bundlesDir = path.join(process.env.CODEGRAPH_INSTALL_DIR || path.join(os.homedir(), '.agent-tooler'), 'bundles');
   var dest = path.join(bundlesDir, target + '-' + version);
 
   // Already downloaded by a previous run? Use it even when downloads are
@@ -140,8 +140,8 @@ async function selfHealBundle() {
   var url = base + '/v' + version + '/' + asset;
 
   process.stderr.write(
-    'codegraph: platform bundle missing (registry did not provide ' + pkg + ').\n' +
-    'codegraph: downloading ' + asset + ' from GitHub Releases (' + version + ')...\n'
+    'agent-tooler: platform bundle missing (registry did not provide ' + pkg + ').\n' +
+    'agent-tooler: downloading ' + asset + ' from GitHub Releases (' + version + ')...\n'
   );
 
   // Stage inside bundlesDir so the final rename is on the same filesystem (atomic,
@@ -174,7 +174,7 @@ async function selfHealBundle() {
   var ready = launcherIn(dest);
   if (!ready) fail('downloaded bundle is missing its launcher under ' + dest + '.');
   pruneOldBundles(bundlesDir, dest);
-  process.stderr.write('codegraph: bundle ready.\n');
+  process.stderr.write('agent-tooler: bundle ready.\n');
   return ready;
 }
 
@@ -237,7 +237,7 @@ async function verifyChecksum(archivePath, asset, base, version) {
     throw new Error('checksum mismatch for ' + asset +
       ' (expected ' + expected.slice(0, 12) + '…, got ' + actual.slice(0, 12) + '…)');
   }
-  process.stderr.write('codegraph: checksum verified.\n');
+  process.stderr.write('agent-tooler: checksum verified.\n');
 }
 
 // Extract via the system tar — present on macOS, Linux, and Windows 10+
@@ -278,13 +278,13 @@ function pruneOldBundles(bundlesDir, keepDir) {
 
 function fail(reason) {
   process.stderr.write(
-    'codegraph: no prebuilt bundle for ' + target + '.\n' +
-    (reason ? 'codegraph: ' + reason + '\n' : '') +
+    'agent-tooler: no prebuilt bundle for ' + target + '.\n' +
+    (reason ? 'agent-tooler: ' + reason + '\n' : '') +
     'Expected the optional package ' + pkg + ' to be installed.\n' +
     'A registry mirror (e.g. npmmirror/cnpm) that did not mirror the per-platform\n' +
     'package is the usual cause. Fixes:\n' +
     '  - install from the official registry:\n' +
-    '      npm i -g @colbymchenry/codegraph --registry=https://registry.npmjs.org\n' +
+    '      npm i -g @aluscent/agent-tooler --registry=https://registry.npmjs.org\n' +
     '  - or use the standalone installer (no Node required):\n' +
     '      curl -fsSL https://raw.githubusercontent.com/' + REPO + '/main/install.sh | sh\n'
   );

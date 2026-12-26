@@ -8,7 +8,7 @@
  *     canonical installer script (single source of truth) so the download /
  *     version-resolution / PATH logic never drifts between first-install and
  *     upgrade.
- *   - **npm** — installed via `npm i -g @colbymchenry/codegraph`, or into a
+ *   - **npm** — installed via `npm i -g @aluscent/agent-tooler`, or into a
  *     project. Upgrading shells out to npm (for a project, in that project).
  *     A pnpm, yarn or bun install is named, with that manager's command.
  *   - **npx** — ephemeral; nothing to upgrade (next `npx` fetches latest).
@@ -33,8 +33,8 @@ import { spawnSync } from 'child_process';
 import { ansiColorsEnabled } from '../ui/color';
 import { IMPORT_OWN_ARCHIVE_MODULE, windowsPowerShellEnv } from '../windows-powershell';
 
-export const REPO = 'colbymchenry/codegraph';
-export const NPM_PACKAGE = '@colbymchenry/codegraph';
+export const REPO = 'aluscent/agent-tooler';
+export const NPM_PACKAGE = '@aluscent/agent-tooler';
 const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/main`;
 export const INSTALL_SH_URL = `${RAW_BASE}/install.sh`;
 export const INSTALL_PS1_URL = `${RAW_BASE}/install.ps1`;
@@ -118,16 +118,16 @@ export function detectInstallMethod(input: DetectInput): InstallMethod {
   const norm = toPosix(input.filename);
 
   // Path-based checks come FIRST. The npm thin-installer's per-platform
-  // package (@colbymchenry/codegraph-<platform>-<arch>) is itself a complete
+  // package (@aluscent/agent-tooler-<platform>-<arch>) is itself a complete
   // bundle — vendored node + bin/ launcher — living inside node_modules, so
   // the layout sniff below would misread every npm install as a standalone
   // bundle. `upgrade` would then curl install.sh into ~/.codegraph: a SECOND
   // install that never wins the PATH race against npm's shim, leaving
-  // `codegraph -v` permanently on the old version (the #1071 shadow,
+  // `agent-tooler -v` permanently on the old version (the #1071 shadow,
   // self-inflicted). A path under node_modules is authoritative about HOW the
   // user installed, whatever the artifact inside looks like.
 
-  // npx cache: <…>/_npx/<hash>/node_modules/@colbymchenry/codegraph/…
+  // npx cache: <…>/_npx/<hash>/node_modules/@aluscent/agent-tooler/…
   // (checked before npm — the npx cache path also contains /node_modules/).
   if (norm.includes('/_npx/')) {
     return { kind: 'npx' };
@@ -214,11 +214,11 @@ function isNpmGlobalTree(
   exists: (p: string) => boolean,
 ): boolean {
   const globalLauncher = isWin
-    ? exists(P.join(owner, 'codegraph.cmd'))
-    : P.basename(owner) === 'lib' && exists(P.join(P.dirname(owner), 'bin', 'codegraph'));
+    ? (exists(P.join(owner, 'agent-tooler.cmd')) || exists(P.join(owner, 'codegraph.cmd')))
+    : P.basename(owner) === 'lib' && (exists(P.join(P.dirname(owner), 'bin', 'agent-tooler')) || exists(P.join(P.dirname(owner), 'bin', 'codegraph')));
   if (globalLauncher) return true;
   const bin = P.join(owner, 'node_modules', '.bin');
-  const local = exists(P.join(bin, 'codegraph')) || exists(P.join(bin, 'codegraph.cmd'))
+  const local = exists(P.join(bin, 'agent-tooler')) || exists(P.join(bin, 'agent-tooler.cmd')) || exists(P.join(bin, 'codegraph')) || exists(P.join(bin, 'codegraph.cmd'))
     || exists(P.join(owner, 'package.json'));
   return !local;
 }
@@ -431,7 +431,7 @@ export async function runUpgrade(opts: UpgradeOptions, deps: UpgradeDeps): Promi
   }
 
   const currentDisplay = normalizeVersion(currentVersion);
-  deps.log(`${c.bold('CodeGraph')}  current ${c.cyan(currentDisplay)}  ${opts.version ? 'target' : 'latest'} ${c.cyan(latest)}`);
+  deps.log(`${c.bold('Agent Tooler')}  current ${c.cyan(currentDisplay)}  ${opts.version ? 'target' : 'latest'} ${c.cyan(latest)}`);
 
   const updateAvailable = isUpdateAvailable(currentVersion, latest);
 
@@ -477,7 +477,7 @@ export async function runUpgrade(opts: UpgradeOptions, deps: UpgradeDeps): Promi
         yarn: method.global ? `yarn global add ${pkg}` : `yarn add ${pkg}`,
         bun: method.global ? `bun add -g ${pkg}` : `bun add ${pkg}`,
       }[method.manager];
-      deps.warn(`This CodeGraph was installed with ${method.manager}, so npm can't upgrade it.`);
+      deps.warn(`Agent Tooler was installed with ${method.manager}, so npm can't upgrade it.`);
       deps.log(c.dim(`Upgrade it with:  ${command}`));
       return 1;
     }
@@ -486,7 +486,7 @@ export async function runUpgrade(opts: UpgradeOptions, deps: UpgradeDeps): Promi
       deps.log(c.dim('Upgrade it with: git pull && npm run build'));
       return 0;
     default:
-      deps.error(`Couldn’t determine how CodeGraph was installed (${method.reason}).`);
+      deps.error(`Couldn’t determine how Agent Tooler was installed (${method.reason}).`);
       deps.log(c.dim(`Reinstall manually — see https://github.com/${REPO}#install`));
       return 1;
   }
@@ -520,7 +520,7 @@ export async function runUpgrade(opts: UpgradeOptions, deps: UpgradeDeps): Promi
         /* a refresh hiccup must not fail the upgrade */
       }
     } else {
-      deps.log(c.dim('Skipped refreshing agent instructions/config — run `codegraph install --refresh` once the PATH is fixed.'));
+      deps.log(c.dim('Skipped refreshing agent instructions/config — run `agent-tooler install --refresh` once the PATH is fixed.'));
     }
     // Reached only after a real binary update (check/up-to-date/npx/source
     // all returned earlier) — the one place the upgrade path may offer the
@@ -538,22 +538,22 @@ export async function runUpgrade(opts: UpgradeOptions, deps: UpgradeDeps): Promi
 type VersionProbe = 'match' | 'mismatch' | 'inconclusive';
 
 /**
- * Prove the upgrade actually took: spawn the `codegraph` this terminal's PATH
+ * Prove the upgrade actually took: spawn the `agent-tooler` this terminal's PATH
  * resolves and compare its reported version to the target. Catches the silent
  * failure mode where ANOTHER install shadows the one we just upgraded (issue
  * #1071 — e.g. a stale `npm i -g` copy earlier on PATH than the bundle
- * launcher): the upgrade "succeeds" but `codegraph -v` — in this terminal and
+ * launcher): the upgrade "succeeds" but `agent-tooler -v` — in this terminal and
  * every future one — keeps serving the old version. Exported for unit tests.
  */
 export function verifyResolvedVersion(latest: string, deps: UpgradeDeps): VersionProbe {
-  if (!deps.hasCommand('codegraph')) return 'inconclusive';
+  if (!deps.hasCommand('agent-tooler')) return 'inconclusive';
   // Windows installs expose codegraph through a .cmd launcher; Node can't
   // spawn .cmd files without a shell, so route through cmd.exe there.
   const probe = deps.platform === 'win32'
-    ? deps.capture('cmd.exe', ['/d', '/s', '/c', 'codegraph --version'])
-    : deps.capture('codegraph', ['--version']);
+    ? deps.capture('cmd.exe', ['/d', '/s', '/c', 'agent-tooler --version'])
+    : deps.capture('agent-tooler', ['--version']);
   if (!probe || probe.code !== 0) return 'inconclusive';
-  // `codegraph --version` prints the bare version; take the last non-empty
+  // `agent-tooler --version` prints the bare version; take the last non-empty
   // line so a stray runtime warning above it can't spoil the parse.
   const reported = probe.stdout.trim().split(/\r?\n/).pop()?.trim() ?? '';
   if (!parseSemver(reported)) return 'inconclusive';
@@ -564,7 +564,7 @@ export function verifyResolvedVersion(latest: string, deps: UpgradeDeps): Versio
  * Log the outcome of the post-upgrade version probe. On a match the user
  * knows the current terminal is already serving the new version; on a
  * mismatch they get told exactly which stale install is hijacking their PATH
- * instead of discovering it via a mysteriously unchanged `codegraph -v`.
+ * instead of discovering it via a mysteriously unchanged `agent-tooler -v`.
  * Inconclusive probes fall back to the old soft hint — never a scare on
  * setups we can't inspect (no `codegraph` on PATH yet, exotic wrappers).
  * Returns the probe result so the caller can gate the post-upgrade refresh
@@ -579,9 +579,9 @@ function reportResolvedVersion(latest: string, deps: UpgradeDeps): VersionProbe 
   if (method.kind === 'npm' && method.scope === 'local') {
     const installed = method.root ? readInstalledVersion(method.root) : null;
     if (installed && parseSemver(installed) && compareVersions(installed, latest) === 0) {
-      deps.log(c.green(`✓ ${method.root} now has CodeGraph ${latest}.`));
+      deps.log(c.green(`✓ ${method.root} now has Agent Tooler ${latest}.`));
     } else if (installed) {
-      deps.warn(`npm finished, but ${method.root} still has CodeGraph ${normalizeVersion(installed)}.`);
+      deps.warn(`npm finished, but ${method.root} still has Agent Tooler ${normalizeVersion(installed)}.`);
     }
     return 'inconclusive';
   }
@@ -592,11 +592,11 @@ function reportResolvedVersion(latest: string, deps: UpgradeDeps): VersionProbe 
       break;
     case 'mismatch':
       deps.warn(`Installed ${latest}, but the \`codegraph\` this terminal resolves still reports an older version.`);
-      deps.log(c.dim('Another CodeGraph install earlier on your PATH is shadowing the one just upgraded.'));
-      deps.log(c.dim('Find every copy with `which -a codegraph` (Windows: `where codegraph`) and remove or upgrade the stale one.'));
+      deps.log(c.dim('Another Agent Tooler install earlier on your PATH is shadowing the one just upgraded.'));
+      deps.log(c.dim('Find every copy with `which -a agent-tooler` (Windows: `where agent-tooler`) and remove or upgrade the stale one.'));
       break;
     case 'inconclusive':
-      deps.log(c.dim('Open a new terminal if `codegraph --version` looks unchanged (PATH cache).'));
+      deps.log(c.dim('Open a new terminal if `agent-tooler --version` looks unchanged (PATH cache).'));
       break;
   }
   return probe;
@@ -617,16 +617,16 @@ function reportResolvedVersion(latest: string, deps: UpgradeDeps): VersionProbe 
  */
 function selfHealInstalledSurfaces(deps: UpgradeDeps): void {
   if (process.env.CODEGRAPH_NO_INSTALL_REFRESH === '1') return;
-  if (!deps.hasCommand('codegraph')) return;
+  if (!deps.hasCommand('agent-tooler')) return;
   deps.log(c.dim('Refreshing agent instruction sections and config written by previous versions…'));
   // Windows installs expose codegraph through a .cmd launcher. Node cannot
   // spawn .cmd files directly without a shell, so route the constant command
   // through cmd.exe there (the same launcher a terminal would resolve).
   const code = deps.platform === 'win32'
-    ? deps.run('cmd.exe', ['/d', '/s', '/c', 'codegraph install --refresh'])
-    : deps.run('codegraph', ['install', '--refresh']);
+    ? deps.run('cmd.exe', ['/d', '/s', '/c', 'agent-tooler install --refresh'])
+    : deps.run('agent-tooler', ['install', '--refresh']);
   if (code !== 0) {
-    deps.warn('Could not refresh the installed agent surfaces — run `codegraph install --refresh` manually.');
+    deps.warn('Could not refresh the installed agent surfaces — run `agent-tooler install --refresh` manually.');
   }
 }
 
@@ -672,7 +672,7 @@ function upgradeUnixBundle(
   }
   deps.log('');
   // No "open a new terminal" hedge here — after the swap, runUpgrade probes
-  // the PATH-resolved `codegraph --version` and reports the real outcome.
+  // the PATH-resolved `agent-tooler --version` and reports the real outcome.
   deps.log(c.green('✓ Upgrade complete.'));
   deps.log(reindexAdvisory());
   return 0;
@@ -749,9 +749,9 @@ export const WINDOWS_SWAP_FUNCTION = String.raw`function Install-CodeGraphFiles(
     $lost = Undo-Logged
     $msg = "Could not replace $at ($($x.Message))."
     if ($lost) {
-      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running codegraph commands, then reinstall: irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex"
+      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running agent-tooler commands, then reinstall: irm https://raw.githubusercontent.com/aluscent/agent-tooler/main/install.ps1 | iex"
     } else {
-      $msg += " Nothing was changed: the existing install still works. If another program has CodeGraph's files open, close your agent sessions (they run the CodeGraph MCP server) and any running codegraph commands, then try again."
+      $msg += " Nothing was changed: the existing install still works. If another program has CodeGraph's files open, close your agent sessions (they run the CodeGraph MCP server) and any running agent-tooler commands, then try again."
     }
     $e = New-Object System.Exception($msg); $e.Data['codegraphDamaged'] = [bool]$lost; throw $e
   } finally {
@@ -810,7 +810,7 @@ export function buildWindowsUpgradeScript(bundleRoot: string, version: string, a
     `  Expand-Archive -Path $zip -DestinationPath $stage -Force`,
     `  $inner=Join-Path $stage 'codegraph-${target}'`,
     `  Install-CodeGraphFiles $(if(Test-Path $inner){$inner}else{$stage}) $dest`,
-    `  [Console]::Out.WriteLine("Installed CodeGraph ${version} to $dest")`,
+    `  [Console]::Out.WriteLine("Installed Agent Tooler ${version} to $dest")`,
     `} catch {`,
     `  [Console]::Error.WriteLine($_.Exception.Message)`,
     `  $code=if($_.Exception.Data['codegraphDamaged']){${WINDOWS_UPGRADE_DAMAGED}}else{1}`,
@@ -839,7 +839,7 @@ function upgradeWindowsBundle(
     // The script has already printed what went wrong and what to do.
     if (code === WINDOWS_UPGRADE_DAMAGED) {
       deps.error('The upgrade failed and some files could not be put back.');
-      deps.log(c.dim(`Close your agent sessions and any running codegraph commands, then reinstall:  irm ${INSTALL_PS1_URL} | iex`));
+      deps.log(c.dim(`Close your agent sessions and any running agent-tooler commands, then reinstall:  irm ${INSTALL_PS1_URL} | iex`));
     } else if (code === 1) {
       deps.error(`The upgrade to ${latest} did not complete; your existing install was left as it was.`);
     } else {

@@ -24,7 +24,7 @@ const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
 
 /** The fields of `serverInfo` a host can draw. */
 function expectServerBranding(info: { title?: string; icons?: Array<Record<string, unknown>> }): void {
-  expect(info.title).toBe('CodeGraph');
+  expect(info.title).toBe('Agent Tooler');
   expect(info.icons).toHaveLength(1);
   const icon = info.icons![0]!;
   expect(icon.mimeType).toBe('image/svg+xml');

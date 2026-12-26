@@ -52,7 +52,7 @@ const SERVER_ICON_SVG =
 // payload the daemon would send — no drift between the two handshake paths.
 export const SERVER_INFO = {
   name: 'codegraph',
-  title: 'CodeGraph',
+  title: 'Agent Tooler',
   version: CodeGraphPackageVersion,
   icons: [
     {

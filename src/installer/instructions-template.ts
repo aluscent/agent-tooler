@@ -17,7 +17,7 @@
  *    runs without this block, and consistently with it — including runs
  *    with zero Read/grep fallback.
  *  - **Non-MCP harnesses** — agents with no MCP client at all can still
- *    run the `codegraph explore` CLI, which prints the same output as the
+ *    run the `agent-tooler explore` CLI, which prints the same output as the
  *    MCP tool.
  *
  * Keep this block SHORT. The main agent reads it every turn on top of the
@@ -42,14 +42,14 @@ export const CODEGRAPH_SECTION_END = '<!-- CODEGRAPH_END -->';
  * noise the unindexed-session policy exists to prevent).
  */
 export const CODEGRAPH_INSTRUCTIONS_BLOCK = `${CODEGRAPH_SECTION_START}
-## CodeGraph
+## Agent Tooler
 
-In repositories indexed by CodeGraph (a \`.codegraph/\` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
+In repositories indexed by Agent Tooler (a \`.codegraph/\` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
 
 - **MCP tool** (when available): \`codegraph_explore\` answers most code questions in one call — the relevant symbols' verbatim source plus the call paths between them, including dynamic-dispatch hops grep can't follow. Name a file or symbol in the query to read its current line-numbered source. If it's listed but deferred, load it by name via tool search.
-- **Shell** (always works): \`codegraph explore "<symbol names or question>"\` prints the same output.
+- **Shell** (always works): \`agent-tooler explore "<symbol names or question>"\` prints the same output.
 
-If there is no \`.codegraph/\` directory, skip CodeGraph entirely — indexing is the user's decision.
+If there is no \`.codegraph/\` directory, skip Agent Tooler entirely — indexing is the user's decision.
 ${CODEGRAPH_SECTION_END}`;
 
 /**
@@ -64,7 +64,7 @@ ${CODEGRAPH_SECTION_END}`;
  * dotfiles often link several agents' files to one. So this block serves every
  * agent reading it, and an agent writing the plain block keeps this one where
  * it finds it (`upsertInstructionsEntry`) rather than trade blocks with
- * OpenCode on every install. The `codegraph explore` line is the same for all.
+ * OpenCode on every install. The `agent-tooler explore` line is the same for all.
  */
 export const OPENCODE_INSTRUCTIONS_BLOCK = ((): string => {
   const tool = 'codegraph_explore';

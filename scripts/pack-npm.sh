@@ -5,7 +5,7 @@
 # Produces, under release/npm/:
 #   codegraph-<target>/   one per built bundle — the vendored Node + app, tagged
 #                         with os/cpu so npm installs only the matching one.
-#   main/                 the @colbymchenry/codegraph shim package: a tiny bin
+#   main/                 the @aluscent/agent-tooler shim package: a tiny bin
 #                         that execs the matching platform bundle, with every
 #                         platform package in optionalDependencies.
 #
@@ -19,7 +19,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${1:-$(node -p "require('$ROOT/package.json').version")}"
-SCOPE="@colbymchenry"
+SCOPE="@aluscent"
 REL="$ROOT/release"
 NPM="$REL/npm"
 
@@ -59,23 +59,24 @@ for archive in "${archives[@]}"; do
   # dropped dist/viewer would publish a platform package whose `codegraph ui`
   # serves a 404.
   node "$ROOT/scripts/check-ui-build.mjs" --root "$pkgdir/lib"
+  cp "$ROOT/LICENSE" "$pkgdir/LICENSE"
   VERSION="$VERSION" SCOPE="$SCOPE" TARGET="$target" OSV="$os" ARCHV="$arch" NODEFILE="$nodefile" \
     node -e '
       const fs=require("fs");
       fs.writeFileSync(process.argv[1], JSON.stringify({
-        name: `${process.env.SCOPE}/codegraph-${process.env.TARGET}`,
+        name: `${process.env.SCOPE}/agent-tooler-${process.env.TARGET}`,
         version: process.env.VERSION,
-        description: `CodeGraph self-contained bundle for ${process.env.TARGET}`,
+        description: `Agent Tooler self-contained bundle for ${process.env.TARGET}`,
         os: [process.env.OSV], cpu: [process.env.ARCHV],
         files: [process.env.NODEFILE, "lib", "bin"],
         license: "MIT",
         // npm --provenance refuses to publish unless this matches the repo
         // the release workflow runs in.
-        repository: { type: "git", url: "git+https://github.com/colbymchenry/codegraph.git" }
+        repository: { type: "git", url: "git+https://github.com/aluscent/agent-tooler.git" }
       }, null, 2) + "\n");
     ' "$pkgdir/package.json"
   targets+=("$target")
-  echo "[pack-npm] ${SCOPE}/codegraph-${target}@${VERSION}"
+  echo "[pack-npm] ${SCOPE}/agent-tooler-${target}@${VERSION}"
 done
 
 # Main shim package.
@@ -86,6 +87,7 @@ done
 #                per-platform bundle so its deps aren't duplicated here.
 cp "$ROOT/scripts/npm-shim.js" "$NPM/main/npm-shim.js"
 cp "$ROOT/scripts/npm-sdk.js" "$NPM/main/npm-sdk.js"
+cp "$ROOT/LICENSE" "$NPM/main/LICENSE"
 [ -f "$ROOT/README.md" ] && cp "$ROOT/README.md" "$NPM/main/README.md"
 
 # Ship the type declarations so `types`/`exports.types` resolve. Built from this
@@ -104,12 +106,12 @@ VERSION="$VERSION" SCOPE="$SCOPE" TARGETS="${targets[*]}" \
     const fs=require("fs");
     const opt={};
     for (const t of process.env.TARGETS.split(/\s+/).filter(Boolean))
-      opt[`${process.env.SCOPE}/codegraph-${t}`]=process.env.VERSION;
+      opt[`${process.env.SCOPE}/agent-tooler-${t}`]=process.env.VERSION;
     fs.writeFileSync(process.argv[1], JSON.stringify({
-      name: `${process.env.SCOPE}/codegraph`,
+      name: `${process.env.SCOPE}/agent-tooler`,
       version: process.env.VERSION,
       description: "Local-first code intelligence for AI agents (MCP). Self-contained — bundles its own runtime.",
-      bin: { codegraph: "npm-shim.js" },
+      bin: { "agent-tooler": "npm-shim.js", codegraph: "npm-shim.js" },
       main: "npm-sdk.js",
       types: "dist/index.d.ts",
       exports: {
@@ -119,15 +121,15 @@ VERSION="$VERSION" SCOPE="$SCOPE" TARGETS="${targets[*]}" \
       optionalDependencies: opt,
       files: ["npm-shim.js","npm-sdk.js","dist","README.md"],
       license: "MIT",
-      repository: { type: "git", url: "git+https://github.com/colbymchenry/codegraph.git" }
+      repository: { type: "git", url: "git+https://github.com/aluscent/agent-tooler.git" }
     }, null, 2) + "\n");
   ' "$NPM/main/package.json"
 
-echo "[pack-npm] ${SCOPE}/codegraph@${VERSION} (${#targets[@]} platform packages in optionalDependencies)"
+echo "[pack-npm] ${SCOPE}/agent-tooler@${VERSION} (${#targets[@]} platform packages in optionalDependencies)"
 echo "[pack-npm] output: $NPM"
 
 # ---------------------------------------------------------------------------
-# @colbymchenry/codegraph-ui — the viewer's components as a Svelte library.
+# @aluscent/agent-tooler-ui — the viewer's components as a Svelte library.
 #
 # Staged into release/npm-ui/, NOT release/npm/: the workflow publishes
 # `release/npm/codegraph-*` by glob, and a directory named codegraph-ui in
@@ -147,7 +149,7 @@ if [ "${CODEGRAPH_PACK_UI:-0}" = "1" ]; then
   # `npm pack` honours "files" and works on a private package; `npm publish`
   # does not, which is exactly the guard we want to keep for now.
   ( cd "$ROOT/ui" && npm pack --pack-destination "$UIREL" >/dev/null )
-  echo "[pack-npm] ${SCOPE}/codegraph-ui@${VERSION} packed (not published) -> $UIREL"
+  echo "[pack-npm] ${SCOPE}/agent-tooler-ui@${VERSION} packed (not published) -> $UIREL"
 else
-  echo "[pack-npm] skipping ${SCOPE}/codegraph-ui (set CODEGRAPH_PACK_UI=1 to pack it)"
+  echo "[pack-npm] skipping ${SCOPE}/agent-tooler-ui (set CODEGRAPH_PACK_UI=1 to pack it)"
 fi

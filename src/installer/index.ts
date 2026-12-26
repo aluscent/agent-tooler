@@ -32,7 +32,6 @@ import { watchDisabledReason } from '../sync/watch-policy';
 import { isGitRepo, isSyncHookInstalled, installGitSyncHook } from '../sync/git-hooks';
 import { getCodeGraphDir, unsafeIndexRootReason } from '../directory';
 import { getTelemetry, TELEMETRY_DOCS } from '../telemetry';
-import { maybeOfferBetaSignup } from './beta-signup';
 
 // Backwards-compat: keep these named exports — downstream code may
 // import them. The shim in `config-writer.ts` continues to re-export
@@ -88,7 +87,7 @@ export async function runInstaller(): Promise<void> {
 export async function runInstallerWithOptions(opts: RunInstallerOptions): Promise<void> {
   const clack = await importESM('@clack/prompts');
 
-  clack.intro(`CodeGraph v${getVersion()}`);
+  clack.intro(`Agent Tooler v${getVersion()}`);
 
   // --yes implies all defaults; explicit flags still win.
   const useDefaults = opts.yes === true;
@@ -108,7 +107,7 @@ export async function runInstallerWithOptions(opts: RunInstallerOptions): Promis
   // matches existing behavior). Skipped when --yes (assume present).
   if (!useDefaults) {
     const shouldInstallGlobally = await clack.confirm({
-      message: 'Install the codegraph CLI on your PATH? (Required so agents can launch the MCP server)',
+      message: 'Install the agent-tooler CLI on your PATH? (Required so agents can launch the MCP server)',
       initialValue: true,
     });
     if (clack.isCancel(shouldInstallGlobally)) {
@@ -117,15 +116,15 @@ export async function runInstallerWithOptions(opts: RunInstallerOptions): Promis
     }
     if (shouldInstallGlobally) {
       const s = clack.spinner();
-      s.start('Installing codegraph CLI...');
+      s.start('Installing agent-tooler CLI...');
       try {
         // Generous bound (slow networks / cold npm cache) — but bounded, so a
         // wedged npm can't hang the interactive installer forever (#1139).
-        execSync('npm install -g @colbymchenry/codegraph', { stdio: 'pipe', windowsHide: true, timeout: 120_000 });
-        s.stop('Installed codegraph CLI on PATH');
+        execSync('npm install -g @aluscent/agent-tooler', { stdio: 'pipe', windowsHide: true, timeout: 120_000 });
+        s.stop('Installed agent-tooler CLI on PATH');
       } catch {
         s.stop('Could not install (permission denied)');
-        clack.log.warn('Try: sudo npm install -g @colbymchenry/codegraph');
+        clack.log.warn('Try: sudo npm install -g @aluscent/agent-tooler');
       }
     } else {
       clack.log.info('Skipped CLI install — agents will not be able to launch the MCP server without it');
@@ -173,7 +172,7 @@ export async function runInstallerWithOptions(opts: RunInstallerOptions): Promis
     autoAllow = true;
   } else if (autoAllowAgents.length > 0) {
     const ans = await clack.confirm({
-      message: `Auto-allow CodeGraph commands? (Skips permission prompts in ${autoAllowAgents.join(' and ')})`,
+      message: `Auto-allow Agent Tooler commands? (Skips permission prompts in ${autoAllowAgents.join(' and ')})`,
       initialValue: true,
     });
     if (clack.isCancel(ans)) {
@@ -197,7 +196,7 @@ export async function runInstallerWithOptions(opts: RunInstallerOptions): Promis
     if (clack.isCancel(share)) {
       // Don't kill the install over the telemetry question — leave it
       // undecided (the documented default + first-run notice applies later).
-      clack.log.info('Skipped — manage anytime with `codegraph telemetry on|off`.');
+      clack.log.info('Skipped — manage anytime with `agent-tooler telemetry on|off`.');
     } else {
       getTelemetry().setEnabled(share, 'installer');
       clack.log.info(
@@ -209,7 +208,7 @@ export async function runInstallerWithOptions(opts: RunInstallerOptions): Promis
   }
 
   // Step 4¾: front-load prompt hook. A UserPromptSubmit hook that runs
-  // `codegraph prompt-hook` — it injects codegraph_explore context on
+  // `agent-tooler prompt-hook` — it injects codegraph_explore context on
   // structural ("how / where / trace / impact") prompts so the agent reliably
   // reaches for the graph instead of grepping. Opt-in, default-yes. Offered
   // only when a chosen target has such a hook (Claude Code, Codex CLI: #3335);
@@ -271,27 +270,16 @@ export async function runInstallerWithOptions(opts: RunInstallerOptions): Promis
     });
   }
 
-  // Step 5½: CodeGraph Pro beta opt-in — the same waitlist as the
-  // getcodegraph.com homepage form, offered once per machine at the end of a
-  // successful install (and after `codegraph upgrade` — the shared gate in
-  // maybeOfferBetaSignup means whichever asks first is the ONLY ask ever).
-  // Strictly opt-in (user answers yes AND types an email), never shown under
-  // --yes, and any yes/no answer is stored so nothing re-asks. Cancel or a
-  // failed submit stores nothing, so a later install/upgrade may offer again.
-  if (!useDefaults && installedIds.length > 0) {
-    await maybeOfferBetaSignup({ source: 'cli-install' });
-  }
-
   // Step 6: install wires up agents only — it deliberately does NOT index.
-  // Building the per-project graph is the user's explicit `codegraph init`
+  // Building the per-project graph is the user's explicit `agent-tooler init`
   // (or `index`), so they choose what gets indexed and when, and we never
   // index a surprise directory (e.g. a shell sitting in $HOME). Same next step
   // regardless of global/local scope.
   clack.note(
     (location === 'local'
-      ? 'codegraph init        # build this project’s graph (one time; auto-syncs after)'
-      : 'cd <your-project>\ncodegraph init        # build a project’s graph (one time; auto-syncs after)') +
-      '\n# (codegraph install --init does both steps in one command)',
+      ? 'agent-tooler init        # build this project’s graph (one time; auto-syncs after)'
+      : 'cd <your-project>\nagent-tooler init        # build a project’s graph (one time; auto-syncs after)') +
+      '\n# (agent-tooler install --init does both steps in one command)',
     'Next: index a project',
   );
 
@@ -462,7 +450,7 @@ export function refreshTargets(
     } catch (err) {
       // One agent's file that can't be written (a symbolic link to a
       // read-only file, say: #2721) must not stop the rest of the sweep
-      // `codegraph upgrade` runs.
+      // `agent-tooler upgrade` runs.
       const error = err instanceof Error ? err.message : String(err);
       return { ...base, status: 'failed' as const, changedPaths: [], error };
     }
@@ -557,12 +545,12 @@ export async function runUninstaller(opts: RunUninstallerOptions): Promise<void>
   // `uninit` so the user knows it's still there (and how to remove it).
   const indexDir = location === 'local' ? getCodeGraphDir(process.cwd()) : null;
   if (indexDir && fs.existsSync(indexDir)) {
-    clack.log.info(`The ${path.basename(indexDir)}/ index for this project is still here. Run \`codegraph uninit\` to delete it.`);
+    clack.log.info(`The ${path.basename(indexDir)}/ index for this project is still here. Run \`agent-tooler uninit\` to delete it.`);
   }
 
   // Step 4b: the CLI binary itself (global uninstall only — a project-scoped
   // uninstall must not touch the machine-wide install). Before this step,
-  // `codegraph uninstall` removed agent configs but left every installed
+  // `agent-tooler uninstall` removed agent configs but left every installed
   // binary — bundle AND npm global — so `codegraph` still resolved afterward
   // (the #1071 shadow, uninstall edition). Plan every install present on the
   // machine, confirm, then remove them all. Skippable with --keep-cli.
@@ -579,7 +567,7 @@ export async function runUninstaller(opts: RunUninstallerOptions): Promise<void>
       let removeBinaries = useDefaults;
       if (!useDefaults) {
         const sel = await clack.confirm({
-          message: `Also remove the CodeGraph CLI from this machine?\n${plan.summary.map((s) => `     - ${s}`).join('\n')}`,
+          message: `Also remove the Agent Tooler CLI from this machine?\n${plan.summary.map((s) => `     - ${s}`).join('\n')}`,
           initialValue: true,
         });
         if (clack.isCancel(sel)) {
@@ -594,17 +582,17 @@ export async function runUninstaller(opts: RunUninstallerOptions): Promise<void>
         if (result.npm === 'removed') {
           clack.log.success('Removed the npm global package (npm uninstall -g).');
         } else if (result.npm === 'failed') {
-          clack.log.warn('npm uninstall failed — run `npm uninstall -g @colbymchenry/codegraph` yourself (EACCES usually means it needs sudo).');
+          clack.log.warn('npm uninstall failed — run `npm uninstall -g @aluscent/agent-tooler` yourself (EACCES usually means it needs sudo).');
         }
         for (const p of result.leftovers) {
           clack.log.warn(`Could not remove ${tildify(p)} — delete it manually${process.platform === 'win32' ? ' after this window closes' : ''}.`);
         }
         cliRemoved = result.removed.length > 0 || result.npm === 'removed';
         if (cliRemoved && process.platform === 'win32') {
-          clack.log.info('If your PATH still lists a codegraph bin directory, remove that entry from your user PATH.');
+          clack.log.info('If your PATH still lists an agent-tooler bin directory, remove that entry from your user PATH.');
         }
       } else {
-        clack.log.info('Kept the CLI. Remove it later with `codegraph uninstall` or `npm uninstall -g @colbymchenry/codegraph`.');
+        clack.log.info('Kept the CLI. Remove it later with `agent-tooler uninstall` or `npm uninstall -g @aluscent/agent-tooler`.');
       }
     }
   }
@@ -696,7 +684,7 @@ async function resolveTargets(
  * When the live file watcher will be disabled for this project (e.g. WSL2
  * /mnt drives, or CODEGRAPH_NO_WATCH), the index would silently go stale.
  * Explain that, and offer to keep it fresh automatically via git hooks
- * (commit / pull / checkout) instead of manual `codegraph sync`.
+ * (commit / pull / checkout) instead of manual `agent-tooler sync`.
  *
  * No-op on environments where the watcher runs normally, so it's safe to
  * call unconditionally after init.
@@ -714,7 +702,7 @@ export async function offerWatchFallback(
 
   // No git repo → the commit-hook path doesn't apply; point at manual sync.
   if (!isGitRepo(projectPath)) {
-    clack.log.info('Run `codegraph sync` after changing files to refresh the index.');
+    clack.log.info('Run `agent-tooler sync` after changing files to refresh the index.');
     return;
   }
 
@@ -732,19 +720,19 @@ export async function offerWatchFallback(
       message: 'How should CodeGraph keep its index fresh?',
       options: [
         { value: 'hook' as const, label: 'Sync on git commit / pull / checkout', hint: 'installs git hooks (recommended)' },
-        { value: 'manual' as const, label: 'I\'ll run `codegraph sync` myself', hint: 'fully manual' },
+        { value: 'manual' as const, label: 'I\'ll run `agent-tooler sync` myself', hint: 'fully manual' },
       ],
       initialValue: 'hook' as const,
     });
     if (clack.isCancel(sel)) {
-      clack.log.info('Skipped — run `codegraph sync` after changes to refresh the index.');
+      clack.log.info('Skipped — run `agent-tooler sync` after changes to refresh the index.');
       return;
     }
     choice = sel;
   }
 
   if (choice === 'manual') {
-    clack.log.info('Run `codegraph sync` after changing files to refresh the index.');
+    clack.log.info('Run `agent-tooler sync` after changing files to refresh the index.');
     return;
   }
 
@@ -754,18 +742,18 @@ export async function offerWatchFallback(
       `Installed git ${result.installed.join(', ')} hook${result.installed.length > 1 ? 's' : ''} — ` +
       'the index refreshes in the background after each.',
     );
-    clack.log.info('Run `codegraph sync` anytime to refresh immediately.');
+    clack.log.info('Run `agent-tooler sync` anytime to refresh immediately.');
   } else {
     clack.log.warn(
       `Could not install git hooks${result.skipped ? ` (${result.skipped})` : ''}. ` +
-      'Run `codegraph sync` after changes instead.',
+      'Run `agent-tooler sync` after changes instead.',
     );
   }
   if (result.unsupported && result.unsupported.length > 0) {
     clack.log.warn(
       `Left your ${result.unsupported.join(', ')} hook${result.unsupported.length > 1 ? 's' : ''} unchanged — ` +
       `${result.unsupported.length > 1 ? 'they are' : 'it is'} not a shell script. ` +
-      `Add \`codegraph sync ${projectPath}\` to ${result.unsupported.length > 1 ? 'them' : 'it'} to refresh the index there too.`,
+      `Add \`agent-tooler sync ${projectPath}\` to ${result.unsupported.length > 1 ? 'them' : 'it'} to refresh the index there too.`,
     );
   }
 }

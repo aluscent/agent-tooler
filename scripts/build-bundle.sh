@@ -182,6 +182,11 @@ LAUNCH
   chmod +x "$STAGE/bin/codegraph"
 fi
 
+cp -p "$STAGE/bin/codegraph" "$STAGE/bin/agent-tooler"
+if [ "$OSFAM" = "win32" ]; then
+  cp "$STAGE/bin/codegraph.cmd" "$STAGE/bin/agent-tooler.cmd"
+fi
+
 # 5. Archive (.zip for Windows, .tar.gz otherwise).
 mkdir -p "$OUT"
 if [ "$OSFAM" = "win32" ]; then

@@ -170,7 +170,7 @@ class CodexTarget implements AgentTarget {
     const block = buildCodegraphBlock();
     const hook = JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [PROMPT_HOOK_ENTRY] }] } }, null, 2);
     return `# Add to ${tomlConfigPath(loc)}\n\n${block}\n`
-      + `\n# Optional: CodeGraph context on structural prompts. Add to ${hooksJsonPath(loc)},\n`
+      + `\n# Optional: Agent Tooler context on structural prompts. Add to ${hooksJsonPath(loc)},\n`
       + `# then review the hook in Codex with /hooks.\n\n${hook}\n`;
   }
 
@@ -209,14 +209,14 @@ class CodexTarget implements AgentTarget {
  */
 const PROMPT_HOOK_ENTRY = {
   type: 'command',
-  command: 'codegraph prompt-hook',
-  commandWindows: 'codegraph.cmd prompt-hook',
+  command: 'agent-tooler prompt-hook',
+  commandWindows: 'agent-tooler.cmd prompt-hook',
   timeout: 60,
-  statusMessage: 'Checking CodeGraph',
+  statusMessage: 'Checking Agent Tooler',
   additionalContextLimit: 10_000,
 };
 
-const PROMPT_HOOK_DOCS = 'https://github.com/colbymchenry/codegraph#codex-prompt-hook';
+const PROMPT_HOOK_DOCS = 'https://github.com/aluscent/agent-tooler#codex-prompt-hook';
 
 function isPlainObject(value: unknown): value is Record<string, any> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

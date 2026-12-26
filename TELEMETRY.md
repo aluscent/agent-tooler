@@ -1,6 +1,6 @@
 # Telemetry
 
-CodeGraph collects a small set of **anonymous usage statistics** — which commands and
+Agent Tooler inherits the upstream CodeGraph telemetry integration. It collects a small set of **anonymous usage statistics** — which commands and
 tools get used, which languages get indexed, which agents drive usage — so we can tell
 which of the 20+ languages and 8 agent integrations deserve the most work. This page is
 the complete list of what is collected. If a field isn't on this page, it isn't collected;
@@ -12,7 +12,7 @@ the ingest endpoint enforces this list as an allowlist and is itself
 Any of these works, permanently:
 
 ```bash
-codegraph telemetry off        # stores your choice (and deletes any unsent data)
+agent-tooler telemetry off        # stores your choice (and deletes any unsent data)
 ```
 
 ```bash
@@ -24,10 +24,10 @@ For one MCP server entry, add `--no-telemetry` to its arguments
 (`"args": ["serve", "--mcp", "--no-telemetry"]`). It works like
 `CODEGRAPH_TELEMETRY=0` for that server and for the background daemon it starts.
 A daemon that is already running for the project, started by a server without
-the flag, keeps its own setting until it exits; `codegraph telemetry off` covers
+the flag, keeps its own setting until it exits; `agent-tooler telemetry off` covers
 every process.
 
-`codegraph telemetry status` shows the current state, what decided it, and your machine ID.
+`agent-tooler telemetry status` shows the current state, what decided it, and your machine ID.
 The interactive installer (`codegraph install`) asks up front with a visible default-on
 toggle and never re-asks. If you never saw the installer (e.g. `npx` straight into `init`),
 a one-line notice is printed to stderr before the first time anything is sent.
@@ -44,7 +44,7 @@ on for that process even when the stored choice is off; `DO_NOT_TRACK=1` takes p
 
 A development build sends nothing. CodeGraph run from a source checkout (a clone of this
 repository, or a copy of its sources) is not a release: it records and sends nothing, so
-that work on CodeGraph itself is not counted as use, and `codegraph telemetry status` says
+that work on CodeGraph itself is not counted as use, and `agent-tooler telemetry status` says
 "development build". `CODEGRAPH_TELEMETRY=1` switches such a build on, to test telemetry
 itself. The npm package and the release bundles are not checkouts, and are unaffected.
 
@@ -94,7 +94,7 @@ server on `127.0.0.1`: nothing about the symbols you open, the searches you type
 path you walk leaves your machine, and none of it is recorded anywhere. The only thing
 telemetry ever learns about the viewer is what it learns about every command: that a
 command named `ui` was run, once, on a day, in the daily `usage_rollup` above. The
-command never triggers a send of its own, and `codegraph telemetry off`,
+command never triggers a send of its own, and `agent-tooler telemetry off`,
 `CODEGRAPH_TELEMETRY=0`, or `DO_NOT_TRACK=1` switches off even that count, as it does
 everything else on this page.
 
@@ -106,7 +106,7 @@ everything else on this page.
 - **No IP addresses.** The ingest endpoint never reads, logs, or stores the client IP —
   and there is no analytics vendor downstream that could. No geolocation.
 - **No fingerprinting.** The machine ID is a random UUID stored in
-  `~/.codegraph/telemetry.json` — delete that file (or run `codegraph telemetry off`,
+  `~/.codegraph/telemetry.json` — delete that file (or run `agent-tooler telemetry off`,
   then `on`) and the old ID is gone forever, with no way to reconnect it.
 - **No personal data.** No usernames, hostnames, emails, or environment variables.
 

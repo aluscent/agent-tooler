@@ -23,9 +23,9 @@ import { withOpenCodeToolNames } from './opencode-tool-names';
  * it (`codegraph_codegraph_explore`, #1267): see {@link openCodeInstructions}.
  * Write tool names here as the tools are named; the rewrite is applied for it.
  */
-export const SERVER_INSTRUCTIONS = `# Codegraph — code intelligence over an indexed knowledge graph
+export const SERVER_INSTRUCTIONS = `# Agent Tooler — code intelligence over an indexed knowledge graph
 
-Codegraph is a SQLite knowledge graph of every symbol, edge, and file in
+Agent Tooler is a SQLite knowledge graph of every symbol, edge, and file in
 the workspace — pre-computed structure you would otherwise re-derive by
 reading files (cached intelligence: thousands of parse/trace decisions you
 don't pay to re-reason each run). It indexes 30+ languages
@@ -49,7 +49,7 @@ a blast-radius summary of what depends on them.
 
 Whether you're answering "how does X work" or implementing a change (fixing a
 bug, adding a feature), call \`codegraph_explore\` before you Read. ONE call
-usually answers the whole question. Codegraph IS the pre-built search index —
+usually answers the whole question. Agent Tooler IS the pre-built search index —
 so running your own grep + read loop, or delegating the lookup to a separate
 file-reading sub-task/agent, repeats work codegraph already did and costs more
 for the same answer. A direct codegraph answer is typically one to a few
@@ -71,34 +71,34 @@ calls; a grep/read exploration is dozens.
 - **Don't grep or Read first** to find or understand indexed code — ONE \`codegraph_explore\` returns the relevant symbols' source together in a single round-trip. Reach for raw \`Read\`/\`Grep\` only to confirm a specific detail codegraph didn't cover, or for what codegraph doesn't index (configs, docs).
 - **Don't reconstruct a flow by hand** — name the endpoints in one \`codegraph_explore\` and it surfaces the path between them, dynamic-dispatch hops included.
 - **After editing, check the staleness banner.** When a tool response starts with "⚠️ Some files referenced below were edited since the last index sync…", the listed files are pending re-index — Read those specific files for accurate content. Every file NOT in that banner is fresh, so still trust codegraph. A different, rarer banner — "⚠️ CodeGraph auto-sync is DISABLED…" or "⚠️ CodeGraph auto-sync is RECOVERING…" — means the whole index may be stale; until the full catch-up completes, Read files directly to confirm anything that may have changed. If a response refuses to answer from changed files or says freshness could not be verified within its budget, retry after sync or narrow the query; that refusal is not an error in the tool.
-- **"⚠️ This project's CodeGraph index is out of date…" means an older engine built the index**, so answers can miss symbols and relationships; they are still usable. It appears once per project. Ask the user right away whether to rebuild it; on a yes, run \`codegraph index\` in the project root the note names, let it finish, and carry on; a call made while it runs answers that the index is being rebuilt, so ask again once it has finished. Rebuilding is the user's decision: never run it without their yes, and on a no carry on without asking again.
-- **A file flagged "⚠ changed on disk after the last index sync" drifted from its index** (most common on projects queried via \`projectPath\`, which have no live watcher). Codegraph never serves a possibly-mis-sliced body from such a file — it either shows the file's full CURRENT source (trust it as a Read) or omits the source with this flag. When the source was omitted, Read that specific file; line numbers referencing it elsewhere in the response may be shifted until that project's next sync. All unflagged files remain trustworthy.
+- **"⚠️ This project's CodeGraph index is out of date…" means an older engine built the index**, so answers can miss symbols and relationships; they are still usable. It appears once per project. Ask the user right away whether to rebuild it; on a yes, run \`agent-tooler index\` in the project root the note names, let it finish, and carry on; a call made while it runs answers that the index is being rebuilt, so ask again once it has finished. Rebuilding is the user's decision: never run it without their yes, and on a no carry on without asking again.
+- **A file flagged "⚠ changed on disk after the last index sync" drifted from its index** (most common on projects queried via \`projectPath\`, which have no live watcher). Agent Tooler never serves a possibly-mis-sliced body from such a file — it either shows the file's full CURRENT source (trust it as a Read) or omits the source with this flag. When the source was omitted, Read that specific file; line numbers referencing it elsewhere in the response may be shifted until that project's next sync. All unflagged files remain trustworthy.
 
 - **Source is re-served on every call by default**, including for fresh subagents and after context compaction. Cross-call dedup requires \`CODEGRAPH_EXPLORE_DEDUP=1\` and is only suitable for hosts that guarantee one durable context per connection. With that opt-in, **"Already sent earlier in this conversation"** points to exact, unchanged source returned by an earlier \`codegraph_explore\` in that context. Use that copy; don't re-fetch it and don't Read the file. The bytes it freed went into source you have not seen yet, elsewhere in the same response.
 
 ## Limitations
 
-- If a tool reports a project isn't indexed (no \`.codegraph/\`), stop calling codegraph tools for that project for the rest of the session and use your built-in tools there instead. Indexing is the user's decision — mention they can run \`codegraph init\` if it comes up, but don't run it yourself.
+- If a tool reports a project isn't indexed (no \`.codegraph/\`), stop calling codegraph tools for that project for the rest of the session and use your built-in tools there instead. Indexing is the user's decision — mention they can run \`agent-tooler init\` if it comes up, but don't run it yourself.
 - Index lags file writes by ~1 second.
 - Cross-file resolution is best-effort name matching; ambiguous calls may return multiple candidates.
-- No live correctness validation — that's still the TypeScript compiler / test suite / linter's job. Codegraph supplements those with structural context they don't have.
+- No live correctness validation — that's still the TypeScript compiler / test suite / linter's job. Agent Tooler supplements those with structural context they don't have.
 `;
 
 /**
- * Instructions variant sent when the server's own root has NO codegraph index.
+ * Instructions variant sent when the server's own root has NO agent-tooler index.
  *
  * The tools are still exposed (gating tool availability on whether `./` has an
  * index is the bug behind #964: it breaks monorepos where only sub-projects are
- * indexed, and a server that started before `codegraph init` never surfaces the
+ * indexed, and a server that started before `agent-tooler init` never surfaces the
  * tools afterward). Instead of an "inactive" note, this variant tells the agent
  * codegraph works **per project**: there's no default project to query, so pass
  * a `projectPath` to any project that HAS a `.codegraph/`. The full single-
  * project playbook ({@link SERVER_INSTRUCTIONS}) is sent instead when the root
  * IS indexed, so the common case stays tight.
  */
-export const SERVER_INSTRUCTIONS_NO_ROOT_INDEX = `# Codegraph — available (per-project; pass projectPath)
+export const SERVER_INSTRUCTIONS_NO_ROOT_INDEX = `# Agent Tooler — available (per-project; pass projectPath)
 
-Codegraph is a SQLite knowledge graph of a codebase's symbols, edges, and
+Agent Tooler is a SQLite knowledge graph of a codebase's symbols, edges, and
 files (30+ languages): one \`codegraph_explore\` call returns the verbatim, line-numbered source
 of the relevant symbols PLUS the call paths between them and a blast-radius
 summary — replacing a grep + Read loop with one round-trip.
@@ -108,19 +108,19 @@ default project — but the tools are available and work **per project**:
 
 - To query a project that HAS a \`.codegraph/\` index (e.g. a service inside a
   monorepo, or a second repo), pass its path as \`projectPath\` to
-  \`codegraph_explore\` (and any other codegraph tool). Codegraph resolves the
+  \`codegraph_explore\` (and any other codegraph tool). Agent Tooler resolves the
   nearest \`.codegraph/\` at or above that path and answers from it — for as many
   projects as you like in one session.
 - For a project with no \`.codegraph/\`, use your built-in tools (Read/Grep/Glob)
   for that project. Indexing is the user's decision — don't run it yourself, but
-  if it comes up they can run \`codegraph init\` in a project to enable codegraph
+  if it comes up they can run \`agent-tooler init\` in a project to enable codegraph
   there (a new index is picked up live, no restart).
 `;
 
 /**
  * The sentence an OpenCode client gets under the instructions' title (#1267):
  * why every tool name starts with the server's key, and what changes when the
- * server is registered under a key other than the one `codegraph install` writes.
+ * server is registered under a key other than the one `agent-tooler install` writes.
  */
 export const OPENCODE_SERVER_KEY_NOTE =
   "In OpenCode each tool's name starts with this server's key, so the tool names below begin with " +

@@ -335,8 +335,8 @@ function isLegacyCodegraphHookCommand(command: unknown): boolean {
  * `.cmd` spelling also resolves fine under cmd.exe and PowerShell.
  */
 const PROMPT_HOOK_COMMAND = process.platform === 'win32'
-  ? 'codegraph.cmd prompt-hook'
-  : 'codegraph prompt-hook';
+  ? 'agent-tooler.cmd prompt-hook'
+  : 'agent-tooler prompt-hook';
 
 /**
  * Remove stale codegraph auto-sync hooks from Claude `settings.json`.

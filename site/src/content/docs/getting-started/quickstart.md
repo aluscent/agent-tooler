@@ -1,9 +1,9 @@
 ---
 title: Get Started
-description: Get up and running with CodeGraph in seconds.
+description: Get up and running with Agent Tooler in seconds.
 ---
 
-Get up and running with CodeGraph in seconds.
+Get up and running with Agent Tooler in seconds.
 
 ## 1. Install the CLI
 
@@ -11,29 +11,29 @@ No Node.js required — one command grabs the right build for your OS:
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/aluscent/agent-tooler/main/install.sh | sh
 
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/aluscent/agent-tooler/main/install.ps1 | iex
 ```
 
-Already have Node? `npm i -g @colbymchenry/codegraph` works on any version. CodeGraph bundles its own runtime — nothing to compile, no native build, works the same everywhere. The installer puts `codegraph` on your `PATH` but doesn't change your current shell — open a new terminal before the next step.
+Already have Node? `npm i -g @aluscent/agent-tooler` works on any version. Agent Tooler bundles its own runtime — nothing to compile, no native build, works the same everywhere. The installer puts `codegraph` on your `PATH` but doesn't change your current shell — open a new terminal before the next step.
 
 ## 2. Wire up your agent(s)
 
 ```bash
-codegraph install
+agent-tooler install
 ```
 
-Auto-detects and configures Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot (VS Code, Copilot CLI, JetBrains IDEs), IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, and Pi — wiring the CodeGraph MCP server into each. This step connects your agents only; it does **not** index any code. (Shortcut: `npx @colbymchenry/codegraph` downloads and runs the installer in one go.)
+Auto-detects and configures Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot (VS Code, Copilot CLI, JetBrains IDEs), IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, and Pi — wiring the Agent Tooler MCP server into each. This step connects your agents only; it does **not** index any code. (Shortcut: `npx @aluscent/agent-tooler` downloads and runs the installer in one go.)
 
 ## 3. Initialize each project
 
 ```bash
 cd your-project
-codegraph init
+agent-tooler init
 ```
 
-`codegraph init` creates the local `.codegraph/` directory and builds the full graph in the same step — one command, done. Your agent will use CodeGraph tools automatically when a `.codegraph/` directory exists.
+`agent-tooler init` creates the local `.codegraph/` directory and builds the full graph in the same step — one command, done. Your agent will use Agent Tooler tools automatically when a `.codegraph/` directory exists.
 
-Next: build [Your First Graph](/codegraph/getting-started/your-first-graph/), or see the full [Installation](/codegraph/getting-started/installation/) options.
+Next: build [Your First Graph](/agent-tooler/getting-started/your-first-graph/), or see the full [Installation](/agent-tooler/getting-started/installation/) options.

@@ -128,8 +128,8 @@ function markerBlock(root: string): string {
     '# (e.g. WSL2 /mnt drives). Runs in the background so it never blocks git.',
     '# Managed by codegraph; remove with `codegraph uninit` or delete this block.',
     `${ROOT_PREFIX}${root}`,
-    'if command -v codegraph >/dev/null 2>&1; then',
-    `  ( codegraph sync ${shellQuote(root)} >/dev/null 2>&1 & ) >/dev/null 2>&1`,
+    'if command -v agent-tooler >/dev/null 2>&1; then',
+    `  ( agent-tooler sync ${shellQuote(root)} >/dev/null 2>&1 & ) >/dev/null 2>&1`,
     'fi',
     MARKER_END,
   ].join('\n');
