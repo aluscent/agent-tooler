@@ -1,0 +1,38 @@
+[
+  [
+    "mime",
+    "src/extraction/sfc-script.ts",
+    "isJavaScriptBlock sfcScriptLanguage",
+    "Accept unquoted script type attributes in isJavaScriptBlock using the same MIME policy as quoted values. Preserve case insensitivity, charset parameters, data-type exclusion and missing types."
+  ],
+  [
+    "ranges",
+    "src/mcp/explore-session-state.ts",
+    "coalesceRanges rangesCover",
+    "In coalesceRanges normalize negative and NaN caps to zero and floor positive fractional caps. Preserve Infinity, immutability, longest-range selection and report truncation only when a merged range was dropped."
+  ],
+  [
+    "php",
+    "src/graph/symbol-lookup.ts",
+    "isQualifiedSymbol lastQualifierPart",
+    "Treat a PHP namespace backslash as a qualifier in both isQualifiedSymbol and lastQualifierPart. Preserve other separators, bare names and trailing arity removal."
+  ],
+  [
+    "names",
+    "src/mcp/opencode-tool-names.ts",
+    "withOpenCodeToolNames openCodeToolName",
+    "withOpenCodeToolNames should ignore empty and whitespace-only entries even in mixed name lists. Preserve whole identifier matching, regex escaping, idempotence and input order."
+  ],
+  [
+    "http",
+    "src/graph/synthesized-hop.ts",
+    "describeSynthesizedHop SynthesizedHop",
+    "In describeSynthesizedHop normalize HTTP client methods by trimming and uppercasing string values. Fall back to GET on blank or non-string methods. Keep the href, detail, registration location and other hop types unchanged."
+  ],
+  [
+    "lang",
+    "src/extraction/sfc-script.ts",
+    "sfcScriptLanguage sfcElementHasBody",
+    "Recognize unquoted lang=ts, lang=typescript and Vue-only lang=tsx in sfcScriptLanguage, case-insensitively. Require complete names and values. Ignore data-lang including quoted values, preserve quoted lang and keep Svelte TSX as JavaScript."
+  ]
+]

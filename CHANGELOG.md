@@ -14,6 +14,9 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### New Features
 
+- Explore can use local Git history to rank optional context and suggest related files. Set `CODEGRAPH_EXPLORE_HISTORY` to `observe`, `history`, or `adaptive` to try it. The default stays off.
+- Set `CODEGRAPH_EXPLORE_REFERENCE_GUARD=1` to include short constant definitions referenced by a named function in a pinned file when a compact answer has spare room.
+
 - Svelte components are now read by the native engine, with the same results as before.
 - Vue single-file components are now read by the native engine, with the same results as before.
 - Astro components are now read by the native engine, with the same results as before.

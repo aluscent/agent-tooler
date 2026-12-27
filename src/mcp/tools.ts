@@ -70,6 +70,8 @@ import { getUpdateNotice } from '../upgrade/update-check';
 import { measurePendingChanges } from './index-freshness';
 import { validateAnswerFiles, type AnswerFile } from './answer-freshness';
 import { ExploreDiagnostics } from './explore-diagnostics';
+import { historyPlan, type HistoryReport } from '../context/history-ranker';
+import { referencePrefix } from './explore-reference-guard';
 import {
   IndexVersionWarningState,
   formatIndexBuildVersion,
@@ -4906,6 +4908,10 @@ export class ToolHandler {
       string,
       { ranges: ExploreLineRange[]; bytes: number; fingerprint?: string }
     >();
+    let sparePrefix: {
+      file: string; section: string; offset: number; bodyChars: number;
+      text: string; ranges: ExploreLineRange[];
+    } | undefined;
     /**
      * What the session already holds of each file rendered here (CG-18), for
      * the check that an anchored answer shows what it named: a definition the
@@ -5810,7 +5816,7 @@ export class ToolHandler {
       (fileTermHits.get(fp) ?? 0) >= 2 &&
       (entryFiles.has(fp) || centralFiles.has(fp));
 
-    const sortedFiles = relevantFiles.sort((a, b) => {
+    let sortedFiles = relevantFiles.sort((a, b) => {
       const aPath = a[0].toLowerCase();
       const bPath = b[0].toLowerCase();
 
@@ -5952,6 +5958,31 @@ export class ToolHandler {
     // is synchronous, so the grammars it needs are loaded here, once.
     await warmBranchGuardGrammars();
     const flow = this.buildFlowFromNamedSymbols(cg, matchQuery);
+
+    // History may only reorder optional graph evidence. It never changes
+    // scores, widens a budget, or injects new source files.
+    let history: HistoryReport | undefined;
+    const historyMode = process.env.CODEGRAPH_EXPLORE_HISTORY;
+    if ((historyMode === 'observe' || historyMode === 'history' || historyMode === 'adaptive')
+        && (anchorFiles.size || pinnedFiles.length)) {
+      const plan = await historyPlan(
+        projectRoot, [...new Set([...pinnedFiles, ...anchorFiles])],
+        sortedFiles.map(([fp, group]) => ({
+          path: fp,
+          protected: pinnedSet.has(fp) || namedSeedFiles.has(fp) || entryFiles.has(fp)
+            || centralFiles.has(fp) || isCorroborated(fp) || isGeneratedCandidate(fp)
+            || isLowValue(fp) || isAmbientDeclaration(fp)
+            || group.nodes.some(n => exactNodeIds.has(n.id) || flow.pathNodeIds.has(n.id)
+              || flow.namedNodeIds.has(n.id) || glueNodeIds.has(n.id) || connectedToEntry.has(n.id)),
+        })),
+        fp => !isGeneratedCandidate(fp) && !!cg.getFile(fp) && pathIsProjectFile(projectRoot, fp),
+      );
+      if (plan) {
+        history = plan.report;
+        if (diag) diag.history = history;
+        if (history.mode !== 'observe' && history.reranked) sortedFiles = plan.order.map(i => sortedFiles[i]!);
+      }
+    }
 
     // The symbols the question is about: exact targets, the named ones, the spine.
     const questionIds = new Set([...exactNodeIds, ...flow.pathNodeIds, ...flow.namedNodeIds]);
@@ -8220,6 +8251,22 @@ export class ToolHandler {
       const sectionRanges = assembled.ranges;
       const coveredRanges = assembled.covered;
 
+      // One small optional addition. Save the exact section as a guard against
+      // truncation, duplicate text, and a back-reference replacing the source.
+      if (process.env.CODEGRAPH_EXPLORE_REFERENCE_GUARD === '1' && !sparePrefix
+          && pinnedSet.has(filePath) && fileSection && !coveredRanges.length
+          && !budget.includeCompletenessSignal && fileSection.length < SPINE_CEILING) {
+        try {
+          const prefix = referencePrefix(fileIndexNodes, new Set([...questionIds, ...namedSeedIds]),
+            sectionRanges, served, fileSection, id => cg.getOutgoingEdges(id), renderSpan, GAP_MARKER);
+          if (prefix && fileSection.length + prefix.text.length <= SPINE_CEILING) {
+            const opening = [fileHeader, '', '```' + lang, ''].join('\n');
+            sparePrefix = { file: filePath, section: opening + fileSection + '\n```',
+              offset: opening.length, bodyChars: fileSection.length, ...prefix };
+          }
+        } catch { /* Optional evidence cannot invalidate the normal answer. */ }
+      }
+
       // The undeduped render of the same clusters, needed only if this file ends
       // up fully back-referenced AND the whole call finds nothing new to say —
       // see `suppressedFallback`. Built lazily: on every other call it is dead
@@ -8496,9 +8543,34 @@ export class ToolHandler {
     summaryLine += setAsideNote;
     finalText = finalText.replace(SUMMARY_SENTINEL, summaryLine);
 
+    let extraChars = 0;
+    if (sparePrefix && finalText.length + sparePrefix.text.length <= hardCeiling) {
+      const { file, section, offset, bodyChars, text, ranges } = sparePrefix;
+      const start = finalText.indexOf(section);
+      if (start >= 0 && start === finalText.lastIndexOf(section) && emittedByFile.has(file)) {
+        finalText = finalText.slice(0, start + offset) + text + finalText.slice(start + offset);
+        noteEmitted(file, ranges, text.length);
+        extraChars = text.length;
+        diag?.recordRender(file, 'clusters', bodyChars + extraChars, true);
+      }
+    }
+
+    // These are pointers only. They never enter the session's source ranges.
+    const suggested: string[] = [];
+    if (history && history.mode !== 'observe') {
+      const missing = history.suggestions.filter(fp => !finalText.includes(fp));
+      if (missing.length) {
+        const note = '\n\nOften edited together (Git history): ' + missing.map(fp => '`' + fp + '`').join(', ');
+        if (finalText.length + note.length <= Math.min(hardCeiling, budget.maxOutputChars)) {
+          finalText += note;
+          suggested.push(...missing);
+        }
+      }
+    }
+
     // Emit the allocation diagnostic from the FINAL text, so per-file bytes and
     // shares account for the hard-ceiling truncation above (CG-4).
-    diag?.finish(finalText, output.length, hardCeiling, filesIncluded);
+    diag?.finish(finalText, output.length + extraChars, hardCeiling, filesIncluded);
 
     // Session record (CG-17): only the files that SURVIVED the hard ceiling —
     // a section the truncation dropped was never delivered, and recording it
@@ -8543,7 +8615,7 @@ export class ToolHandler {
     }
 
     // Include graph-only and omitted/deleted files, not just emitted source.
-    const answerPaths = new Set(fileGroups.keys());
+    const answerPaths = new Set([...fileGroups.keys(), ...suggested]);
     for (const id of [...flow.pathNodeIds, ...flow.namedNodeIds]) {
       const node = cg.getNode(id);
       if (node) answerPaths.add(node.filePath);
