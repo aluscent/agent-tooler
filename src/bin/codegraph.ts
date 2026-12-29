@@ -2714,8 +2714,8 @@ for (const direction of ['callers', 'callees'] as const) {
   program
     .command(`${direction} <symbol>`)
     .description(direction === 'callers'
-      ? 'Find all functions/methods that call a specific symbol'
-      : 'Find all functions/methods called by a specific symbol')
+      ? 'Find calls and other references to a specific symbol'
+      : 'Find symbols called or otherwise referenced by a specific symbol')
     .option('-p, --path <path>', 'Project path')
     .option('-f, --file <path>', 'Narrow definitions by file path or suffix (no match: show all with a note)')
     .option('-l, --limit <number>', 'Maximum results per definition (also caps the JSON union)', '20')
@@ -2845,8 +2845,10 @@ for (const direction of ['callers', 'callees'] as const) {
                 else info(`No ${direction} found for "${symbol}"`);
               }
               for (const node of limited) {
-                const kinds = relationships(node, edges).filter((kind) => kind !== 'calls');
-                const relation = kinds.length ? ` [${kinds.join(', ')}]` : '';
+                // Only a call on its own is implicit. Dropping it from a mixed
+                // row makes a called callback look like a registration alone.
+                const kinds = relationships(node, edges).sort();
+                const relation = kinds.length === 1 && kinds[0] === 'calls' ? '' : ` [${kinds.join(', ')}]`;
                 const itself = recursive.has(node.id) ? ' (calls itself)' : '';
                 console.log(chalk.cyan(node.kind.padEnd(12)) + chalk.white(node.name) + chalk.dim(itself + relation));
                 console.log(chalk.dim(`  ${node.filePath}${location(node, edges)}`));

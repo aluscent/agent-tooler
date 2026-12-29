@@ -58,6 +58,7 @@ import { countImplementers } from '../graph/type-hierarchy';
 import { testCodeReading } from '../graph/test-code';
 import { describeSynthesizedHop } from '../graph/synthesized-hop';
 import { callSiteLines, formatCallSiteLines, nonTestFirst } from '../graph/call-sites';
+import { formatCallGroups, relationshipLabel } from './call-relationships';
 import { DEFAULT_IMPACT_MAX_EDGES, DEFAULT_IMPACT_MAX_NODES, type CallSiteRow } from '../graph/traversal';
 import { isCopybookInclude, MAX_COPYBOOK_INCLUDES, type NamedCopybook } from '../graph/cobol-copybooks';
 import { groupFilesByPackage, packageGroupTitle, packageListingTitle } from '../graph/owning-package';
@@ -1872,7 +1873,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'codegraph_callers',
-    description: 'List functions that call <symbol>. For the full flow, use codegraph_explore.',
+    description: 'List calls and other references to <symbol>. For the full flow, use codegraph_explore.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1902,7 +1903,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'codegraph_callees',
-    description: 'List functions that <symbol> calls. For the full flow, use codegraph_explore.',
+    description: 'List symbols called or otherwise referenced by <symbol>. For the full flow, use codegraph_explore.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -3640,8 +3641,8 @@ export class ToolHandler {
   private async dispatchTool(toolName: string, args: Record<string, unknown>): Promise<ToolResult> {
     switch (toolName) {
       case 'codegraph_search': return await this.handleSearch(args);
-      case 'codegraph_callers': return await this.handleCallers(args);
-      case 'codegraph_callees': return await this.handleCallees(args);
+      case 'codegraph_callers': return await this.handleCallSites(args, 'callers');
+      case 'codegraph_callees': return await this.handleCallSites(args, 'callees');
       case 'codegraph_impact': return await this.handleImpact(args);
       case 'codegraph_explore': return await this.handleExplore(args);
       case 'codegraph_node': return await this.handleNode(args);
@@ -3713,10 +3714,8 @@ export class ToolHandler {
     return `**${head.qualifiedName}** (${head.kind}) — ${head.filePath}${line}`;
   }
 
-  /**
-   * Handle codegraph_callers
-   */
-  private async handleCallers(args: Record<string, unknown>): Promise<ToolResult> {
+  /** Handle codegraph_callers and codegraph_callees. */
+  private async handleCallSites(args: Record<string, unknown>, direction: 'callers' | 'callees'): Promise<ToolResult> {
     const symbol = this.validateString(args.symbol, 'symbol');
     if (typeof symbol !== 'string') return symbol;
 
@@ -3736,151 +3735,63 @@ export class ToolHandler {
       ? `\n\n> **Note:** no definition of "${symbol}" matches file "${fileFilter}" — showing all definitions instead.`
       : '';
 
-    // Every site of each caller (#2909): one row per caller, at the lines its
-    // calls sit on, and the symbol itself when it calls itself. Callers outside
-    // tests come first, so a cap never shows tests in their place.
-    const isTest = this.testCodeReading(cg);
+    const incoming = direction === 'callers';
+    const title = incoming ? 'Callers' : 'Callees';
+    const isTest = incoming ? this.testCodeReading(cg) : undefined;
+    // Merge same-file overloads before labelling or paging. A neighbour can
+    // be called through one definition and registered through another.
     const collect = (defNodes: Node[]) => {
-      const callers: Node[] = [];
-      const labels = new Map<string, string>();
-      const sites = new Map<string, Edge[]>();
-      const recursive = new Set<string>();
-      for (const node of defNodes) {
-        for (const c of cg.getCallSites(node.id, 'callers')) {
-          const known = sites.get(c.node.id);
+      const rows = new Map<string, CallSiteRow>();
+      for (const def of defNodes) {
+        for (const row of cg.getCallSites(def.id, direction)) {
+          const known = rows.get(row.node.id);
           if (known) {
-            known.push(...c.edges);
-            continue;
-          }
-          sites.set(c.node.id, [...c.edges]);
-          if (c.recursive) recursive.add(c.node.id);
-          callers.push(c.node);
-          answerPaths.add(c.node.filePath);
-          const label = this.edgeLabel(c.edges[0]!);
-          if (label) labels.set(c.node.id, label);
-        }
-      }
-      const locations = new Map(callers.map((n) => [n.id, this.callSiteLocation(n, sites.get(n.id) ?? [])]));
-      return { callers: nonTestFirst(callers, isTest), labels, locations, recursive };
-    };
-
-    // Single definition (or same-file overloads): the familiar flat list.
-    if (groups.length === 1) {
-      const { callers, labels, locations, recursive } = collect(groups[0]!);
-      if (callers.length === 0) {
-        return this.answerResult(cg, `No callers found for "${symbol}"${allMatches.note}${filterNote}`, answerPaths);
-      }
-      // A successful `file` narrowing makes the multi-symbol aggregation note
-      // stale — suppress it.
-      const note = fileFilter && !filteredOut ? '' : allMatches.note;
-      // Say when the cap cut the list (#1639, #1674): a truncated answer with
-      // no marker reads as the complete set, and an agent under-counts from it.
-      const cut = pageNote('callers', callers.length, offset, limit);
-      const formatted = this.formatNodeList(callers.slice(offset, offset + limit), `Callers of ${symbol}`, labels, locations, recursive) + cut + note + filterNote;
-      return this.answerResult(cg, this.truncateOutput(formatted), answerPaths);
-    }
-
-    // Multiple DISTINCT definitions (#764): one section per definition so an
-    // agent never mistakes one app's callers for another's. Narrow with
-    // `file` to focus a single definition.
-    const lines: string[] = [
-      `**Callers of ${symbol} — ${groups.length} distinct definitions (narrow with \`file\`)**`,
-    ];
-    for (const group of groups) {
-      const { callers, labels, locations, recursive } = collect(group);
-      lines.push('', this.definitionHeading(group));
-      if (callers.length === 0) {
-        lines.push('- (no callers)');
-        continue;
-      }
-      if (offset > 0) lines.push(sectionRange(callers.length, offset, limit));
-      for (const node of callers.slice(offset, offset + limit)) {
-        lines.push(this.formatNodeListEntry(node, labels, locations, recursive));
-      }
-      if (callers.length > offset + limit) {
-        lines.push(`- … +${callers.length - offset - limit} more (pass \`limit\` to widen, or \`offset: ${offset + limit}\` for the next page)`);
-      }
-    }
-    return this.answerResult(cg, this.truncateOutput(lines.join('\n') + filterNote), answerPaths);
-  }
-
-  /**
-   * Handle codegraph_callees
-   */
-  private async handleCallees(args: Record<string, unknown>): Promise<ToolResult> {
-    const symbol = this.validateString(args.symbol, 'symbol');
-    if (typeof symbol !== 'string') return symbol;
-
-    const cg = this.getCodeGraph(args.projectPath as string | undefined);
-    const limit = Math.floor(clamp((args.limit as number) || 20, 1, 100));
-    const offset = listOffset(args.offset);
-    const fileFilter = typeof args.file === 'string' ? args.file : undefined;
-
-    const allMatches = this.findAllSymbols(cg, symbol);
-    if (allMatches.nodes.length === 0) {
-      return this.textResult(`Symbol "${symbol}" not found in the codebase${allMatches.note}`);
-    }
-
-    const { groups, filteredOut } = this.groupDefinitions(allMatches.nodes, fileFilter);
-    const answerPaths = new Set(groups.flat().map(node => node.filePath));
-    const filterNote = filteredOut
-      ? `\n\n> **Note:** no definition of "${symbol}" matches file "${fileFilter}" — showing all definitions instead.`
-      : '';
-
-    // Callees are listed at their own declarations, where a call leads; a
-    // symbol that calls itself is one of them (#2909).
-    const collect = (defNodes: Node[]) => {
-      const seen = new Set<string>();
-      const callees: Node[] = [];
-      const labels = new Map<string, string>();
-      const recursive = new Set<string>();
-      for (const node of defNodes) {
-        for (const c of cg.getCallSites(node.id, 'callees')) {
-          if (!seen.has(c.node.id)) {
-            seen.add(c.node.id);
-            if (c.recursive) recursive.add(c.node.id);
-            callees.push(c.node);
-            answerPaths.add(c.node.filePath);
-            const label = this.edgeLabel(c.edges[0]!);
-            if (label) labels.set(c.node.id, label);
+            known.edges.push(...row.edges);
+            known.recursive ||= row.recursive;
+          } else {
+            rows.set(row.node.id, { ...row, edges: [...row.edges] });
+            answerPaths.add(row.node.filePath);
           }
         }
       }
-      return { callees, labels, recursive };
+      const result = [...rows.values()];
+      return isTest ? nonTestFirst(result, (row) => isTest(row.node)) : result;
+    };
+
+    const format = ({ node, edges, recursive }: CallSiteRow) => {
+      // Callers point to every site, callees to their declarations (#2909).
+      const location = incoming ? this.callSiteLocation(node, edges) : node.startLine ? `:${node.startLine}` : '';
+      const label = relationshipLabel(edges);
+      return `- ${node.name} (${node.kind}) - ${node.filePath}${location}${label ? ` — via ${label}` : ''}${recursive ? ' — calls itself' : ''}`;
     };
 
     if (groups.length === 1) {
-      const { callees, labels, recursive } = collect(groups[0]!);
-      if (callees.length === 0) {
-        return this.answerResult(cg, `No callees found for "${symbol}"${allMatches.note}${filterNote}`, answerPaths);
+      const rows = collect(groups[0]!);
+      if (rows.length === 0) {
+        return this.answerResult(cg, `No ${direction} found for "${symbol}"${allMatches.note}${filterNote}`, answerPaths);
       }
-      // A successful `file` narrowing makes the multi-symbol aggregation note
-      // stale — suppress it.
       const note = fileFilter && !filteredOut ? '' : allMatches.note;
-      // Say when the cap cut the list (#1639, #1674): a truncated answer with
-      // no marker reads as the complete set, and an agent under-counts from it.
-      const cut = pageNote('callees', callees.length, offset, limit);
-      const formatted = this.formatNodeList(callees.slice(offset, offset + limit), `Callees of ${symbol}`, labels, undefined, recursive) + cut + note + filterNote;
-      return this.answerResult(cg, this.truncateOutput(formatted), answerPaths);
+      const cut = pageNote(direction, rows.length, offset, limit);
+      const page = rows.slice(offset, offset + limit);
+      const formatted = [`**${title} of ${symbol} (${page.length} found)**`, '', ...page.map(format)].join('\n');
+      return this.answerResult(cg, this.truncateOutput(formatted + cut + note + filterNote), answerPaths);
     }
 
-    // Multiple DISTINCT definitions (#764): per-definition sections.
+    // One section per distinct definition (#764), each with its own limit.
     const lines: string[] = [
-      `**Callees of ${symbol} — ${groups.length} distinct definitions (narrow with \`file\`)**`,
+      `**${title} of ${symbol} — ${groups.length} distinct definitions (narrow with \`file\`)**`,
     ];
     for (const group of groups) {
-      const { callees, labels, recursive } = collect(group);
+      const rows = collect(group);
       lines.push('', this.definitionHeading(group));
-      if (callees.length === 0) {
-        lines.push('- (no callees)');
+      if (rows.length === 0) {
+        lines.push(`- (no ${direction})`);
         continue;
       }
-      if (offset > 0) lines.push(sectionRange(callees.length, offset, limit));
-      for (const node of callees.slice(offset, offset + limit)) {
-        lines.push(this.formatNodeListEntry(node, labels, undefined, recursive));
-      }
-      if (callees.length > offset + limit) {
-        lines.push(`- … +${callees.length - offset - limit} more (pass \`limit\` to widen, or \`offset: ${offset + limit}\` for the next page)`);
+      if (offset > 0) lines.push(sectionRange(rows.length, offset, limit));
+      for (const row of rows.slice(offset, offset + limit)) lines.push(format(row));
+      if (rows.length > offset + limit) {
+        lines.push(`- … +${rows.length - offset - limit} more (pass \`limit\` to widen, or \`offset: ${offset + limit}\` for the next page)`);
       }
     }
     return this.answerResult(cg, this.truncateOutput(lines.join('\n') + filterNote), answerPaths);
@@ -9115,11 +9026,7 @@ export class ToolHandler {
     const TRAIL_CAP = 12;
     /** Call-site lines shown per caller, so one busy caller can't crowd the trail. */
     const TRAIL_CALL_SITES = 3;
-    const fmt = (row: CallSiteRow, where: string) => {
-      const base = `${row.node.name} (${where})`;
-      const synth = this.synthEdgeNote(row.edges[0]!);
-      return synth ? `${base} [${synth}]` : base;
-    };
+    const synthNote = (edge: Edge) => this.synthEdgeNote(edge);
     // A callee reads at its declaration, where following it leads. A caller
     // reads at the lines its calls sit on, every one a line to edit when this
     // symbol changes (#2909), and a symbol that calls itself is among its own
@@ -9127,19 +9034,15 @@ export class ToolHandler {
     const callees = cg.getCallSites(node.id, 'callees').filter((row) => !row.recursive);
     const callers = cg.getCallSites(node.id, 'callers');
     if (callees.length === 0 && callers.length === 0) return '';
-    const callee = (row: CallSiteRow) => fmt(row, `${row.node.filePath}:${row.node.startLine}`);
+    const callee = ({ node }: CallSiteRow) => `${node.name} (${node.filePath}:${node.startLine})`;
     const caller = (row: CallSiteRow) => {
       const sites = callSiteLines(row.edges);
       const at = sites.length > 0 ? formatCallSiteLines(sites, TRAIL_CALL_SITES) : String(row.node.startLine);
-      return fmt(row, `${row.node.filePath}:${at}${row.recursive ? ', calls itself' : ''}`);
+      return `${row.node.name} (${row.node.filePath}:${at}${row.recursive ? ', calls itself' : ''})`;
     };
     const lines: string[] = ['', '**Trail — codegraph_node any of these to follow it (no Read needed)**'];
-    if (callees.length > 0) {
-      lines.push(`**Calls →** ${callees.slice(0, TRAIL_CAP).map(callee).join(', ')}${callees.length > TRAIL_CAP ? `, +${callees.length - TRAIL_CAP} more` : ''}`);
-    }
-    if (callers.length > 0) {
-      lines.push(`**Called by ←** ${callers.slice(0, TRAIL_CAP).map(caller).join(', ')}${callers.length > TRAIL_CAP ? `, +${callers.length - TRAIL_CAP} more` : ''}`);
-    }
+    lines.push(...formatCallGroups(callees, TRAIL_CAP, 'callees', callee, synthNote));
+    lines.push(...formatCallGroups(callers, TRAIL_CAP, 'callers', caller, synthNote));
     return lines.join('\n');
   }
 
@@ -9627,36 +9530,6 @@ export class ToolHandler {
     return lines.join('\n');
   }
 
-  private formatNodeList(
-    nodes: Node[],
-    title: string,
-    labels?: Map<string, string>,
-    locations?: Map<string, string>,
-    recursive?: Set<string>,
-  ): string {
-    const lines: string[] = [`**${title} (${nodes.length} found)**`, ''];
-    for (const node of nodes) lines.push(this.formatNodeListEntry(node, labels, locations, recursive));
-    return lines.join('\n');
-  }
-
-  /**
-   * One callers/callees entry. Compact: name, kind, location (the caller's
-   * call sites when `locations` has them, else the declaration's line), the
-   * relationship when it isn't a plain call (callback registration,
-   * instantiation, …), and whether the symbol calls itself.
-   */
-  private formatNodeListEntry(
-    node: Node,
-    labels?: Map<string, string>,
-    locations?: Map<string, string>,
-    recursive?: Set<string>,
-  ): string {
-    const location = locations?.get(node.id) ?? (node.startLine ? `:${node.startLine}` : '');
-    const label = labels?.get(node.id);
-    const itself = recursive?.has(node.id) ? ' — calls itself' : '';
-    return `- ${node.name} (${node.kind}) - ${node.filePath}${location}${label ? ` — via ${label}` : ''}${itself}`;
-  }
-
   /**
    * `:9, 10` — where a caller's calls sit, the lines to edit when the symbol
    * changes (#2909), capped at {@link MCP_CALL_SITES_SHOWN}; the caller's own
@@ -9666,21 +9539,6 @@ export class ToolHandler {
     const lines = callSiteLines(edges);
     if (lines.length > 0) return `:${formatCallSiteLines(lines, MCP_CALL_SITES_SHOWN)}`;
     return node.startLine ? `:${node.startLine}` : '';
-  }
-
-  /**
-   * Relationship label for a non-`calls` edge in callers/callees lists. A
-   * function-as-value edge (#756) is the high-signal one: `callers(cb)`
-   * showing "via callback registration" tells the agent this is where the
-   * callback is WIRED, not where it's invoked.
-   */
-  private edgeLabel(edge: Edge): string | null {
-    if (edge.kind === 'calls') return null;
-    if (edge.metadata?.fnRef === true) return 'callback registration';
-    if (edge.kind === 'instantiates') return 'instantiation';
-    if (edge.kind === 'imports') return 'import';
-    if (edge.kind === 'references') return 'reference';
-    return edge.kind;
   }
 
   private formatImpact(symbol: string, impact: Subgraph): string {
