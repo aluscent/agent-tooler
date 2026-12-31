@@ -202,6 +202,7 @@ export interface ExploreDiagnosticSession {
 
 /** The full report — one per explore call, JSON-serialized to the sink. */
 export interface ExploreDiagnosticReport {
+  history?: import('../context/history-ranker').HistoryReport;
   tool: 'codegraph_explore';
   query: string;
   projectRoot: string;
@@ -290,6 +291,7 @@ const num = (n: number) => Math.round(n).toLocaleString('en-US');
 const pct = (f: number) => `${(f * 100).toFixed(1)}%`;
 
 export class ExploreDiagnostics {
+  history?: ExploreDiagnosticReport['history'];
   private readonly files = new Map<string, FileRecord>();
   private readonly stages: StageCounts = {
     grouped: 0, pastScoreFloor: 0, pastLowValueFilter: 0, pastRelevanceGate: 0,
@@ -545,6 +547,7 @@ export class ExploreDiagnostics {
       projectRoot: this.projectRoot,
       indexedFileCount: this.indexedFileCount,
       note: this.note || undefined,
+      history: this.history,
       session: this.session,
       budget: {
         maxOutputChars: this.budget.maxOutputChars,
