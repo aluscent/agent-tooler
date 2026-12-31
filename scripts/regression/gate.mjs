@@ -76,10 +76,18 @@ const ENGINE_TAG = 'v1.6.5';
  * Add the file of every report of slow or wrong indexing that names a public one.
  *
  * Two kinds: files out of an npm tarball (`tarball`, checked by its `sha1`, then each of `files`
- * by its sha256), and one file on its own (`url`, pinned to a commit, checked by its `sha256`),
- * for a project that is not on npm. Each is fetched once and kept in the cache.
+ * by its sha256), and files pinned to a commit (`url` and optional `siblings` in the same directory,
+ * each checked by its `sha256`). Each is fetched once and kept in the cache.
  */
 const REAL_FILES = [
+  {
+    project: 'real/jsoup-token',
+    why: "jsoup calls this.data methods while a local named data shadows the field (#13)",
+    url: 'https://raw.githubusercontent.com/jhy/jsoup/d90d57521d931db7bf7ee464a4c0a1a9293db088/src/main/java/org/jsoup/parser/Token.java',
+    sha256: '460c59d8fbca83ed47b2a9b1fb5f9b9de55b157ed19c291d28eb38a485fcb2ac',
+    // Without the field's type there is no declaration to link to.
+    siblings: { 'TokenData.java': '816b9225ced88924eb45b7a0dccea19f4a15e96154a9700f34fad3a3435e4bfb' },
+  },
   {
     project: 'real/echarts-min',
     why: '#3501: minified bundles that hung the pass that links events to listeners',
@@ -185,20 +193,21 @@ async function realFileProjects() {
   const projects = [];
   for (const real of REAL_FILES) {
     if (real.url) {
-      // One file on its own, kept in the cache under its checksum and written under its own name.
-      const name = real.url.split('/').pop();
-      const file = join(cache, `${real.sha256}-${name}`);
+      const files = { [real.url.split('/').pop()]: real.sha256, ...real.siblings };
+      const dir = join(work, real.project);
       try {
-        if (!existsSync(file) || sha('sha256', readFileSync(file)) !== real.sha256) {
-          const response = await fetch(real.url);
-          if (!response.ok) throw new Error(`${response.status}`);
-          const bytes = Buffer.from(await response.arrayBuffer());
-          if (sha('sha256', bytes) !== real.sha256) throw new Error('not the file this gate was written against (its sha256 differs)');
-          writeFileSync(file, bytes);
-        }
-        const dir = join(work, real.project);
         mkdirSync(dir, { recursive: true });
-        writeFileSync(join(dir, name), readFileSync(file));
+        for (const [name, sha256] of Object.entries(files)) {
+          const file = join(cache, `${sha256}-${name}`);
+          if (!existsSync(file) || sha('sha256', readFileSync(file)) !== sha256) {
+            const response = await fetch(new URL(name, real.url));
+            if (!response.ok) throw new Error(`${response.status} for ${name}`);
+            const bytes = Buffer.from(await response.arrayBuffer());
+            if (sha('sha256', bytes) !== sha256) throw new Error(`${name} is not the file this gate was written against (its sha256 differs)`);
+            writeFileSync(file, bytes);
+          }
+          writeFileSync(join(dir, name), readFileSync(file));
+        }
         projects.push({ id: real.project, dir, real: true, noQuestions: true });
       } catch (error) {
         projects.push({ id: real.project, missing: `${real.url}: ${String(error?.message ?? error)}` });

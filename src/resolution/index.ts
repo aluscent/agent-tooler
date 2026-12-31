@@ -43,7 +43,7 @@ import { clearCppTypeAliasMemos } from './cpp-type-aliases';
 import { adoptProjectScans, readProjectScans, type ProjectScans } from './project-scans';
 import { clearCppIncluderMemos } from './cpp-includers';
 import { clearCMacroRenames } from './c-macro-renames';
-import { isObjcDeclaredTypeRef, matchByExactName } from './name-matcher';
+import { isObjcDeclaredTypeRef, matchByExactName, matchScopedCall } from './name-matcher';
 import { pythonSelfCallReaches } from './name-matcher';
 import { clearCFeatureVariantMemos } from './c-feature-variants';
 import { clearAmbientModuleMemos, ambientModuleDeclarations } from './ambient-modules';
@@ -1965,6 +1965,11 @@ export class ReferenceResolver {
     // or nothing: Shopify never looks in another theme (see ./shopify-themes).
     const themeFile = matchShopifyThemeFile(ref, this.context);
     if (themeFile !== undefined) return themeFile;
+
+    // Explicit receivers and function imports can establish that there
+    // is no project target. Don't guess by name after a definite miss.
+    const scopedCall = matchScopedCall(ref, this.context);
+    if (scopedCall !== undefined) return scopedCall;
 
     // A TS/JS `super.run(…)` runs the method of the class's parent or a
     // nearer ancestor, or one outside the project: never a method found by

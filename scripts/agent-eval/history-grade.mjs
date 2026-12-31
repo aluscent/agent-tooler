@@ -2,12 +2,11 @@
 // Run in a disposable sandbox. This command executes generated code.
 import ts from 'typescript';
 import { readFileSync as read, writeFileSync as write, mkdtempSync, rmSync, existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { artifact, atomicJSON, digest, here, plan, tasks, verifyGrading, withLock } from './history-manifest.mjs';
+import { audit } from './history-protocol.mjs';
 import { spawnSync } from 'node:child_process';
-const here = dirname(fileURLToPath(import.meta.url));
-const tasks = JSON.parse(read(join(here,'history-tasks.json')));
 const [source, results, consent] = process.argv.slice(2);
 if (!source || !results || consent !== '--reviewed') throw Error('Review generated edits first, then pass TARGET RESULTS --reviewed');
 const check = join(here,'history-checks.cjs');
@@ -44,31 +43,45 @@ function verify(file, text, id, dir) {
   throw Error('check process failed for '+id+': '+String(run.stderr).slice(0,280));
 }
 
-const resultsByTask = [];
-const dir = mkdtempSync(join(tmpdir(),'history-check-'));
-try {
-  for (const [id,path] of tasks) {
-    if (!['baseline','adaptive','bounded'].some(arm => existsSync(resolve(results,id+'-'+arm,'metrics.json')))) continue;
-    const file = resolve(source,path);
-    const original = read(file,'utf8');
-    const control = verify(file,original,id,dir);
-    if (control !== 'failed assertion') throw Error('Invalid negative control '+id+' '+control);
-    for (const arm of ['baseline','adaptive','bounded']) {
-      const row = resolve(results,id+'-'+arm);
-      const metrics = join(row,'metrics.json');
-      if (!existsSync(metrics)) continue;
-      const run = JSON.parse(read(metrics));
-      if (run.id !== id || run.arm !== arm) throw Error('mismatched results');
-      let outcome = 'no patch';
-      const answer = join(row,'answer.json');
-      if (existsSync(answer) && read(answer,'utf8').trim()) {
-        let candidate;
-        try { candidate = apply(original,JSON.parse(read(answer))); } catch { outcome = 'invalid edit'; }
-        if (candidate) outcome = verify(file,candidate,id,dir);
+function grade() {
+  const manifest = verifyGrading(resolve(source), resolve(results));
+  const resultsByTask = [];
+  const dir = mkdtempSync(join(tmpdir(),'history-check-'));
+  try {
+    for (const [id,path] of tasks) {
+      if (!['baseline','adaptive','bounded'].some(arm => existsSync(resolve(results,id+'-'+arm,'metrics.json')))) continue;
+      const file = resolve(source,path);
+      const original = read(file,'utf8');
+      const control = verify(file,original,id,dir);
+      if (control !== 'failed assertion') throw Error('Invalid negative control '+id+' '+control);
+      for (const arm of ['baseline','adaptive','bounded']) {
+        const row = resolve(results,id+'-'+arm);
+        const metrics = join(row,'metrics.json');
+        if (!existsSync(metrics)) continue;
+        const run = JSON.parse(read(metrics));
+        const slot = plan[run.i];
+        if (!slot || run.id !== id || run.arm !== arm || slot.id !== id || slot.arm !== arm ||
+            run.batch !== digest(manifest) || run.guard !== manifest.profile.guard ||
+            digest(run.variant) !== digest(manifest.variants[arm]) || !run.stable ||
+            artifact(join(row, 'answer.json')) !== run.answerHash) throw Error('Mismatched grading inputs');
+        const trace = audit(read(join(row, 'events'), 'utf8'), slot.query);
+        if (Object.entries(trace).some(([k,v]) => JSON.stringify(run[k]) !== JSON.stringify(v))) {
+          throw Error('Metrics disagree with the original trace');
+        }
+        let outcome = 'no patch';
+        const answer = join(row,'answer.json');
+        if (existsSync(answer) && read(answer,'utf8').trim()) {
+          let candidate;
+          try { candidate = apply(original,JSON.parse(read(answer))); } catch { outcome = 'invalid edit'; }
+          if (candidate) outcome = verify(file,candidate,id,dir);
+        }
+        console.log(id,arm,run.total,outcome);
+        resultsByTask.push({ ...run, verified: true, metricsHash: digest(run), control, outcome, correct: outcome === 'pass' });
       }
-      console.log(id,arm,run.total,outcome);
-      resultsByTask.push({...run,control,outcome,correct:run.success && outcome === 'pass'});
     }
-  }
-  write(resolve(results,'graded.json'),JSON.stringify(resultsByTask,null,2)+'\n');
-} finally { rmSync(dir,{recursive:true,force:true}); }
+    verifyGrading(resolve(source), resolve(results));
+    atomicJSON(resolve(results, 'graded.json'), resultsByTask);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+}
+
+withLock(resolve(results), grade);

@@ -651,6 +651,11 @@ impl<'t> Walker<'t> {
 
     /// rubyExtractor.extractBareCall (languages/ruby.ts:77-105).
     fn bare_call_name(&self, node: Node) -> Option<&'t str> {
+        // super(args) already has a call. Bare super forwards the arguments.
+        if node.kind() == "super" {
+            let method = node.parent().and_then(|p| p.child_by_field_name("method"));
+            return (method != Some(node)).then_some("super");
+        }
         if node.kind() != "identifier" {
             return None;
         }

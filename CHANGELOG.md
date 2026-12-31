@@ -71,6 +71,12 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - In a JavaScript or JSX file, the value shown for a constant that holds a JSX element no longer has a `$` in place of a reserved attribute name (`for`, `class`) where the value is cut short; re-index such projects to correct it.
 - Indexing no longer runs out of memory on a file with an extremely long chain of nested calls.
+- Calls on imported or nested types now distinguish same-named declarations in C#, Dart, Kotlin, Scala, Swift, Python and Ruby (#6).
+- Kotlin and Ruby calls to `super` now lead to the inherited method when the index can identify it (#7, #10).
+- Scala constructors, object calls and calls on newly created instances now respect package imports and aliases (#8).
+- PHP calls now follow imported functions, aliases and namespace qualifiers without confusing them with class or constant imports (#9).
+- Explicit Java and C++ field calls now follow the field even when a local variable has the same name (#13).
+- History benchmark reports keep token usage and patch results visible when an invalid tool call or changed input rules out a fair comparison (#4, #11, #12).
 - A doc comment that begins or ends with an invisible character such as a byte-order mark is now indexed without it.
 - A file that uses a rare character in a name, such as a mathematical letter or an uncommon CJK character, could be indexed with a parse error and lose symbols depending on where the character fell in the file; it now parses correctly.
 - Indexing a large Go file whose functions reuse the same variable names, such as `err` or `t`, no longer slows down sharply as the file grows.
