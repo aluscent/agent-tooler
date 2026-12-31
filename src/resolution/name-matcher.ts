@@ -4,6 +4,7 @@
  * Handles symbol name matching for reference resolution.
  */
 
+import { scopedType, declaredMethod, clearScopedTypes } from './scoped-types';
 import { importsBoundTo } from './import-lookup';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -11037,33 +11038,64 @@ function phpAncestry(start: readonly string[], context: ResolutionContext): { qn
 
 const PHP_ANCESTRIES = new WeakMap<ResolutionContext, Map<string, { qns: Set<string>; leavesRepo: boolean }>>();
 
-const PHP_FILE_SCOPES = new WeakMap<ResolutionContext, Map<string, { namespace: string; uses: Map<string, string> }>>();
+type PhpScope = { namespace: string; uses: Map<string, string>; functions: Map<string, string> };
+const PHP_FILE_SCOPES = new WeakMap<ResolutionContext, Map<string, PhpScope>>();
 
-/** A PHP file's `namespace` and its `use A\B\C [as D];` imports, alias → fully qualified name. */
-function phpFileScope(file: string, context: ResolutionContext): { namespace: string; uses: Map<string, string> } {
+/** Class/namespace, function and constant aliases occupy distinct PHP tables. */
+function phpFileScope(file: string, context: ResolutionContext): PhpScope {
   let memo = PHP_FILE_SCOPES.get(context);
   if (!memo) PHP_FILE_SCOPES.set(context, (memo = new Map()));
   const hit = memo.get(file);
   if (hit) return hit;
-  const text = context.readFile(file) ?? '';
-  const namespace = /^\s*namespace\s+([\w\\]+)\s*[;{]/m.exec(text)?.[1] ?? '';
+  const text = phpCodeText(context.readFile(file) ?? '');
+  const namespace = /\bnamespace\s+([\w\\]+)\s*[;{]/i.exec(text)?.[1] ?? '';
   const uses = new Map<string, string>();
-  // File-level imports sit before the first type; a trait `use` inside a class body is not one.
-  const header = text.slice(0, text.search(/^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|trait|interface|enum)\s/m) >>> 0 || text.length);
-  for (const m of header.matchAll(/^\s*use\s+(?:function\s+|const\s+)?([\w\\]+)(?:\s+as\s+(\w+))?\s*;/gm)) {
-    const fqn = m[1]!.replace(/^\\/, '');
-    uses.set(m[2] ?? fqn.split('\\').pop()!, fqn);
-  }
-  // `use App\Models\{User, Post as Article};`
-  for (const m of header.matchAll(/^\s*use\s+(?:function\s+|const\s+)?([\w\\]+)\\\{([^}]*)\}\s*;/gm)) {
-    for (const item of m[2]!.split(',')) {
-      const named = /^\s*([\w\\]+)(?:\s+as\s+(\w+))?\s*$/.exec(item);
-      if (named) uses.set(named[2] ?? named[1]!.split('\\').pop()!, `${m[1]!.replace(/^\\/, '')}\\${named[1]}`);
+  const functions = new Map<string, string>();
+  // Stop before class bodies, where `use` names traits. Support grouped
+  // selectors, including mixed `use N\{T, function f as g, const C}`.
+  const header = text.split(/\b(?:class|trait|interface|enum)\s+\w+/i, 1)[0]!;
+  for (const m of header.matchAll(/\buse\s+(?:(function|const)\s+)?(?:([\w\\]+)\\\{([^}]*)\}|([^;{}()]+))\s*;/gi)) {
+    for (const item of (m[3] ?? m[4]!).split(',')) {
+      const named = /^\s*(?:(function|const)\s+)?([\w\\]+)(?:\s+as\s+(\w+))?\s*$/i.exec(item);
+      if (!named) continue;
+      const kind = (named[1] ?? m[1])?.toLowerCase();
+      if (kind === 'const') continue;
+      const fqn = ((m[2] ? m[2] + '\\' : '') + named[2]!).replace(/^\\/, '');
+      const alias = named[3] ?? fqn.split('\\').pop()!;
+      if (kind === 'function') functions.set(alias.toLowerCase(), fqn);
+      else uses.set(alias, fqn);
     }
   }
-  const scope = { namespace, uses };
+  const scope = { namespace, uses, functions };
   memo.set(file, scope);
   return scope;
+}
+
+function matchPhpFunction(ref: UnresolvedRef, context: ResolutionContext): ResolvedRef | null | undefined {
+  const name = ref.referenceName;
+  if (!isBarePhpCall(ref, context) && !/^\\?(?:\w+\\)+\w+$|^\\\w+$/.test(name)) return undefined;
+  const { namespace, uses, functions } = phpFileScope(ref.filePath, context);
+  const local = (id: string) => namespace ? namespace + '\\' + id : id;
+  const [head, ...rest] = name.split('\\');
+  const imported = functions.get(name.toLowerCase());
+  // Only an unqualified, unimported call can fall back to a global function.
+  const paths = name.startsWith('\\') ? [name.slice(1)]
+    : rest.length ? [head!.toLowerCase() === 'namespace' ? local(rest.join('\\'))
+      : uses.has(head!) ? [uses.get(head!), ...rest].join('\\') : local(name)]
+    : imported ? [imported] : namespace ? [local(name), name] : [name];
+  for (const path of paths) {
+    const lower = path.toLowerCase();
+    const matches = context.getNodesByLowerName(lower.split('\\').pop()!).filter(n =>
+      n.language === 'php' && n.kind === 'function' && n.qualifiedName.replace(/::/g, '\\').toLowerCase() === lower);
+    if (matches.length > 1) return null;
+    if (matches.length === 1) {
+      // A plain call in the global namespace already has an exact match.
+      const plain = !namespace && !imported && !rest.length;
+      return { original: ref, targetNodeId: matches[0]!.id, confidence: plain ? 0.9 : 0.95,
+        resolvedBy: plain ? 'exact-match' : imported ? 'import' : 'qualified-name' };
+    }
+  }
+  return null;
 }
 
 /** The qualified name (`A\B::C`) a PHP class name written in `file` refers to. */
@@ -20779,7 +20811,8 @@ function cppExpressionType(expr: string, at: UnresolvedRef, context: ResolutionC
     const owner = cppMemberOwner(caller, context) ?? cppTestFixture(caller, at, context);
     return owner ? { ...callers, text: `${owner}*` } : null;
   }
-  const name = /^(?:this\s*->\s*)?([A-Za-z_]\w*)$/.exec(text);
+  // Leave this->field intact for inherited data-member lookup below.
+  const name = /^([A-Za-z_]\w*)$/.exec(text);
   if (name) {
     const decl: CppReceiverDeclaration = {};
     inferCppReceiverType(name[1]!, at, context, depth + 1, decl);
@@ -21932,18 +21965,19 @@ function cppMemberChainReceiver(ref: UnresolvedRef, context: ResolutionContext):
 function matchCppMemberChainCall(ref: UnresolvedRef, context: ResolutionContext): ResolvedRef | null | undefined {
   const receiver = cppMemberChainReceiver(ref, context);
   if (!receiver) return undefined;
+  const unknown = /^this\s*->/.test(receiver.expression) ? null : undefined;
   const object = cppMemberObject(receiver.expression, receiver.op, ref, context, 0);
-  if (!object || isCppPointerType(object.text)) return undefined;
+  if (!object || isCppPointerType(object.text)) return unknown;
   if (isCppLibraryType(object.text, context)) return null;
   const found = cppClassWritten(object.text, object, ref, context);
-  if (found === undefined) return isCppOutsideQualifiedType(object.text, object, context) ? null : undefined;
+  if (found === undefined) return isCppOutsideQualifiedType(object.text, object, context) ? null : unknown;
   // (As for an unspelled receiver: a template parameter another template
   // writes is what the call's specialization makes it.)
   if (found === null) return isCppTemplateParameterType(object) && object.scope !== context.getNodeById?.(ref.fromNodeId)?.qualifiedName ? undefined : null;
-  if (!found.exact || !CPP_CLASS_KINDS.has(found.node.kind)) return undefined;
+  if (!found.exact || !CPP_CLASS_KINDS.has(found.node.kind)) return unknown;
   const method = cppMethodOf(found.node, ref.referenceName, ref, context);
   if (method) return { original: ref, targetNodeId: method.id, confidence: 0.9, resolvedBy: 'instance-method' };
-  return cppLacksMethod(found.node, context) ? null : undefined;
+  return cppLacksMethod(found.node, context) ? null : unknown;
 }
 
 /**
@@ -25771,6 +25805,7 @@ export function clearNameMatcherMemos(context: ResolutionContext): void {
   JAVA_ANCESTORS.delete(context);
   JAVA_PARAMETERS.delete(context);
   SCALA_SUPERS.delete(context);
+  clearScopedTypes(context);
   SCALA_IMPORTS.delete(context);
   ESM_EXPORT_LISTS.delete(context);
   JS_FILE_SCANS.delete(context);
@@ -26005,16 +26040,16 @@ function buildLocalReceiverTypePatterns(language: Language, r: string): RegExp[]
       ];
     case 'scala':
       return [
-        new RegExp(`\\b${r}\\b\\s*=\\s*(?:new\\s+)?([A-Z][\\w.]*)`), // val lg = new Logger / Logger(...)
-        new RegExp(`\\b${r}\\b\\s*:\\s*([A-Z][\\w.]*)`), // val lg: Logger  / param
+        new RegExp(`\\b${r}\\b\\s*=\\s*(?:new\\s+)?((?:[a-z_]\\w*\\.)*[A-Z][\\w.]*)`), // val lg = new Logger / Logger(...)
+        new RegExp(`\\b${r}\\b\\s*:\\s*((?:[a-z_]\\w*\\.)*[A-Z][\\w.]*)`), // val lg: Logger  / param
       ];
     case 'dart':
       return [
-        new RegExp(`\\b${r}\\b\\s*=\\s*([A-Z][\\w.]*)\\s*\\(`), // var lg = Logger(...)
+        new RegExp(`\\b${r}\\b\\s*=\\s*((?:[a-z_]\\w*\\.)*[A-Z][\\w.]*)\\s*\\(`), // var lg = Logger(...)
         // Trailing `[=;,)]` (not just `[=;]`) so a typed parameter — `Logger lg)`
         // / `Logger lg,` — matches too, not only `Logger lg = ...` / `Logger lg;`
         // (#1125). Mirrors Java/C#.
-        new RegExp(`\\b([A-Z][\\w.]*)\\s+${r}\\b\\s*[=;,)]`), // Logger lg = ...  / param
+        new RegExp(`\\b((?:[a-z_]\\w*\\.)*[A-Z][\\w.]*)\\s+${r}\\b\\s*[=;,)]`), // Logger lg = ...  / param
       ];
     case 'php':
       return [
@@ -29974,6 +30009,119 @@ function matchPythonElementCall(ref: UnresolvedRef, context: ResolutionContext):
   return inHand ? { original: ref, targetNodeId: method.id, confidence: 0.7, resolvedBy: 'instance-method', byName: true } : null;
 }
 
+const SCOPED_RECEIVERS = new Set<Language>(['scala', 'kotlin', 'csharp', 'dart', 'swift', 'python', 'ruby']);
+
+function callText(ref: UnresolvedRef, context: ResolutionContext): string {
+  const lines = context.getFileLines?.(ref.filePath) ?? linesOf(context.readFile(ref.filePath) ?? '');
+  return lines[ref.line - 1]?.slice(ref.column, ref.column + 512) ?? '';
+}
+
+/** The call's column starts at the receiver even where extraction records
+ * just the method. Handle definite misses here, ahead of name-only guesses. */
+export function matchScopedCall(ref: UnresolvedRef, context: ResolutionContext): ResolvedRef | null | undefined {
+  if (ref.language === 'scala' && (ref.referenceKind === 'instantiates' || ref.referenceKind === 'calls')) {
+    return scalaScopedCall(ref, context);
+  }
+  if (ref.referenceKind !== 'calls') return undefined;
+  switch (ref.language) {
+    case 'php': return matchPhpFunction(ref, context);
+    case 'ruby': return ref.referenceName === 'super' ? rubySuperCall(ref, context) : undefined;
+    case 'kotlin': {
+      const via = /^super\s*(?:<\s*([\w.]+)\s*>\s*)?\.\s*(\w+)\b/.exec(callText(ref, context));
+      if (via && via[2] === ref.referenceName) return kotlinSuperCall(via[1], ref, context);
+      return undefined;
+    }
+    case 'java': {
+      if (!ref.referenceName.includes('.')) return undefined;
+      const via = /^(?:([\w$]+)\s*\.\s*)?this\s*\.\s*([\w$]+)\s*\.\s*([\w$]+)\s*\(/.exec(callText(ref, context));
+      if (!via || !ref.referenceName.endsWith('.' + via[3])) return undefined;
+      const owner = nodesAroundLine(context, ref.filePath, ref.line)
+        .filter(n => JAVA_TYPE_KINDS_VISIBLE.has(n.kind) && n.startLine <= ref.line && n.endLine >= ref.line &&
+          (!via[1] || n.name === via[1]))
+        .sort((a, b) => b.startLine - a.startLine || b.startColumn - a.startColumn)[0];
+      const field = owner && javaStaticField(owner, via[2]!, context);
+      if (!field) return null;
+      const written = fieldSignatureType(field);
+      const type = written && javaTypeRef(written, field.filePath, context);
+      return type ? resolveOnJavaType(type, via[3]!, ref, context) : null;
+    }
+    default: return undefined;
+  }
+}
+
+function rubySuperCall(ref: UnresolvedRef, context: ResolutionContext): ResolvedRef | null {
+  const caller = context.getNodeById?.(ref.fromNodeId);
+  if (!caller || caller.kind !== 'method') return null;
+  const owner = caller.qualifiedName.slice(0, caller.qualifiedName.lastIndexOf('::'));
+  const found = (n: Node): ResolvedRef => ({
+    original: ref, targetNodeId: n.id, confidence: 0.95, resolvedBy: 'instance-method',
+  });
+  if (caller.isStatic) {
+    const target = rubyClassMethodOf(owner, caller.name, context, ref.filePath);
+    return target && found(target);
+  }
+  // Start *after* the actual owner. Prepend inserts modules before it.
+  let passed = false;
+  for (const ancestor of rubyAncestry(owner, context, true, ref.filePath)) {
+    if (passed) {
+      const target = rubyMethodsOf(ancestor, caller.name, context, ref.filePath).find(n => !n.isStatic);
+      if (target) return found(target);
+    }
+    if (ancestor === owner) passed = true;
+  }
+  return null;
+}
+
+function kotlinSuperCall(qualifier: string | undefined, ref: UnresolvedRef, context: ResolutionContext): ResolvedRef | null {
+  const owner = kotlinEnclosingClass(ref, context);
+  if (!owner) return null;
+  const seen = new Set([owner.id]);
+  let level = [owner];
+  while (level.length && seen.size < 128) {
+    const next: Node[] = [];
+    const targets = new Map<string, ResolvedRef>();
+    for (const cls of level) {
+      const site = { ...ref, filePath: cls.filePath, fromNodeId: cls.id };
+      for (const name of declaredSupertypes(cls, context)) {
+        if (cls === owner && qualifier && name !== qualifier.split('.').pop()) continue;
+        const parent = scopedType(name, site, context, 'super');
+        if (!parent || seen.has(parent.id)) continue;
+        seen.add(parent.id);
+        const method = declaredMethod(parent, ref.referenceName, ref, context);
+        if (method) targets.set(method.targetNodeId, method);
+        else next.push(parent);
+      }
+    }
+    if (targets.size) return targets.size === 1 ? [...targets.values()][0]! : null;
+    level = next;
+  }
+  return null;
+}
+
+function scalaScopedCall(ref: UnresolvedRef, context: ResolutionContext): ResolvedRef | null | undefined {
+  const text = callText(ref, context);
+  const created = /^new\s+([\w$.]+)\b/.exec(text);
+  if (ref.referenceKind === 'instantiates') {
+    const cls = scopedType(created?.[1] ?? ref.referenceName, ref, context, 'constructor');
+    if (!cls) return cls;
+    return { original: ref, targetNodeId: cls.id, resolvedBy: 'qualified-name', confidence: 0.95 };
+  }
+  const member = /^((?:[\w$]+\.)*[A-Z][\w$]*)\.(\w+)\s*\(/.exec(text);
+  if (member && (ref.referenceName === member[2] || ref.referenceName.endsWith('.' + member[2]))) {
+    const object = scopedType(member[1]!, ref, context, 'object');
+    if (!object) return object;
+    // Outer.Inner(...) can construct a case class or call a nested
+    // object's apply. Leave that form to the Scala constructor matcher.
+    return declaredMethod(object, member[2]!, ref, context) ?? (/^[A-Z]/.test(member[2]!) ? undefined : null);
+  }
+  // new Writer(args).save() produces two refs at the same column.
+  if (!created || !/^\w+$/.test(ref.referenceName)) return undefined;
+  const cls = scopedType(created[1]!, ref, context, 'constructor');
+  if (!cls) return cls;
+  return declaredMethod(cls, ref.referenceName, ref, context) ?? null;
+}
+
+
 /**
  * Try to resolve by method name on a class/object. A TS/JS call whose
  * receiver a reader typed in another file, and which the guesses answer
@@ -30226,6 +30374,23 @@ function matchMethodCallOn(
       const cls = pythonRefClass(decl.raw, ref, context);
       const method = cls ? pythonClassMethod(cls, methodName!, ref, context) : null;
       if (method) return { original: ref, targetNodeId: method.id, confidence: 0.9, resolvedBy: 'instance-method' };
+    }
+    // Qualifiers belong to the declaration. A tail-only method lookup
+    // conflates e.g. Response.Builder with Request.Builder (#6).
+    // Scala's `def f(): Outer = Outer.Inner(...)` can look like an
+    // assignment to Outer. A type read from the call itself is no evidence.
+    const fromCall = ref.language === 'scala' && decl.raw === ref.referenceName;
+    if (inferredType && decl.raw && dotMatch && !fromCall && SCOPED_RECEIVERS.has(ref.language)) {
+      const cls = scopedType(decl.raw, ref, context, 'instance',
+        ref.language === 'csharp' ? { cs: csharpNamespaceScope(ref.filePath, context) }
+          : ref.language === 'dart' ? { dartExtensionDecl } : undefined);
+      if (cls === null) return null;
+      if (cls) {
+        const method = declaredMethod(cls, methodName!, ref, context);
+        if (method) return method;
+        // Don't fall back to another class's direct implementation.
+        if (context.getMethodMatches?.(inferredType, methodName!, ref.language).length) return null;
+      }
     }
     // Read on another line than the binding the call sees, it is another
     // binding's type: the strategies below guess, unless no project type has

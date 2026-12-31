@@ -95,6 +95,11 @@ export const rubyExtractor: LanguageExtractor = {
     return true; // handled
   },
   extractBareCall: (node, _source) => {
+    // A call node already covers super(args). The standalone keyword
+    // forwards the current arguments, even in an expression or a block.
+    if (node.type === 'super') {
+      return node.parent?.childForFieldName('method')?.id === node.id ? undefined : 'super';
+    }
     // Ruby bare method calls (no parens, no receiver) parse as plain identifiers.
     // e.g., `reset` in a method body is `identifier "reset"` not a `call` node.
     if (node.type !== 'identifier') return undefined;

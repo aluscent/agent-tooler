@@ -7,6 +7,8 @@ on:
       - '__tests__/test-selection.test.ts'
       - '__tests__/test-case-languages.test.ts'
       - 'scripts/agent-eval/codex-monitor*.mjs'
+      - 'scripts/agent-eval/history*'
+      - '__tests__/scoped-call-targets.test.ts'
       - 'package*.json'
       - 'vitest.config.mts'
       - '.github/workflows/test-selection-eval.yml'
@@ -25,6 +27,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: node --test scripts/agent-eval/codex-monitor.test.mjs
       - run: npm ci
-      - run: npm test -- __tests__/test-selection.test.ts __tests__/test-case-languages.test.ts
+      - run: npm test -- __tests__/test-selection.test.ts __tests__/test-case-languages.test.ts __tests__/scoped-call-targets.test.ts
+      - run: node --test scripts/agent-eval/codex-monitor.test.mjs scripts/agent-eval/history.test.mjs
