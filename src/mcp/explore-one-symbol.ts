@@ -27,6 +27,7 @@ import {
   type SymbolReferences,
 } from '../graph/symbol-references';
 import type { CallSiteRow } from '../graph/traversal';
+import { formatCallGroups } from './call-relationships';
 import type { UnresolvedReference } from '../types';
 
 /**
@@ -536,7 +537,7 @@ function renderDefinition(
     renderUnlinked(ctx, def, refs.unlinked, refs.unlinkedTotal, caps.unlinked, out, files);
   }
 
-  // What it calls.
+  // What it calls and what it only references.
   if (CALLABLE_KINDS.has(def.kind)) {
     let callees = memo.callees.get(def.id);
     if (!callees) {
@@ -544,11 +545,10 @@ function renderDefinition(
       memo.callees.set(def.id, callees);
     }
     if (callees.length > 0) {
-      const shownCallees = callees.slice(0, caps.callees).map((r) => {
-        const synth = ctx.synthNote(r.edges[0]!);
-        return `\`${displayName(r.node)}\` (\`${r.node.filePath}:${r.node.startLine}\`)${synth ? ` [${synth}]` : ''}`;
-      });
-      out.push(`**Calls** ${shownCallees.join(', ')}${callees.length > caps.callees ? `, +${callees.length - caps.callees} more` : ''}`, '');
+      out.push(...formatCallGroups(callees, caps.callees, 'explore',
+        ({ node }) => `\`${displayName(node)}\` (\`${node.filePath}:${node.startLine}\`)`,
+        ctx.synthNote,
+      ), '');
     }
   }
 

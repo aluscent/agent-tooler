@@ -81,6 +81,7 @@ calls; a grep/read exploration is dozens.
 - If a tool reports a project isn't indexed (no \`.codegraph/\`), stop calling codegraph tools for that project for the rest of the session and use your built-in tools there instead. Indexing is the user's decision — mention they can run \`agent-tooler init\` if it comes up, but don't run it yourself.
 - Index lags file writes by ~1 second.
 - Cross-file resolution is best-effort name matching; ambiguous calls may return multiple candidates.
+- A reference can register a callback without invoking it. Check the Calls list for invocations.
 - No live correctness validation — that's still the TypeScript compiler / test suite / linter's job. Agent Tooler supplements those with structural context they don't have.
 `;
 

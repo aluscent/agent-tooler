@@ -467,9 +467,11 @@ export class GraphTraverser {
       sites.add(site);
       let row = rows.get(node.id);
       if (!row) {
-        row = { node, edges: [], recursive: node.id === nodeId };
+        row = { node, edges: [], recursive: false };
         rows.set(node.id, row);
       }
+      // Storing a reference to oneself is not a recursive call.
+      if (node.id === nodeId && edge.kind === 'calls') row.recursive = true;
       row.edges.push(edge);
     }
     return [...rows.values()];
